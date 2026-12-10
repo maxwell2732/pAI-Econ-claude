@@ -551,7 +551,10 @@ flowchart TD
     G --> H["6. Proposition Generator<br/>候选命题"]
     H --> HE{"Gate EC<br/>实证—理论对齐<br/>（仅 empirical-companion 模式）"}
     HE --> I["7. Proof Sketch<br/>证明草图"]
-    I --> N1{"HiL-N1<br/>是否数值模拟？"}
+    I --> L7A{"HiL-7a<br/>是否 Lean 形式化验证？<br/>（需额外安装 Lean + Mathlib）"}
+    L7A -- "MAIN / SELECT" --> L7["7a. Formal Verification （Lean）<br/>形式化 → 形式化审查<br/>★ FORMALIZATION APPROVAL（硬停）<br/>→ 有界证明搜索 → 独立审计"]
+    L7A -- "SKIP（默认路径）" --> N1{"HiL-N1<br/>是否数值模拟？"}
+    L7 --> N1
     N1 -- "NO（默认路径）" --> J["8. Counterexample Finder<br/>反例与边界检查"]
     N1 -- "YES / CUSTOM" --> N2["7b. Numerical Simulation<br/>计划 → 用户批准 → 代码<br/>CSV + PNG/PDF 图形<br/>（Gate 4b）"]
     N1 -- "PLAN ONLY" --> NP["仅生成计划并暂停<br/>（不执行代码）"]

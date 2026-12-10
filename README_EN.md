@@ -574,7 +574,10 @@ flowchart TD
     G --> H["6. Proposition Generator"]
     H --> HE{"Gate EC<br/>Empirical–Theory Alignment<br/>(empirical-companion mode only)"}
     HE --> I["7. Proof Sketch"]
-    I --> N1{"HiL-N1<br/>Numerical simulation?"}
+    I --> L7A{"HiL-7a<br/>Formal verification in Lean?<br/>(needs Lean + Mathlib installed separately)"}
+    L7A -- "MAIN / SELECT" --> L7["7a. Formal Verification (Lean)<br/>formalize → formalization audit<br/>★ FORMALIZATION APPROVAL (hard stop)<br/>→ bounded proof search → independent audit"]
+    L7A -- "SKIP (default path)" --> N1{"HiL-N1<br/>Numerical simulation?"}
+    L7 --> N1
     N1 -- "NO (default path)" --> J["8. Counterexample Finder"]
     N1 -- "YES / CUSTOM" --> N2["7b. Numerical Simulation<br/>plan → user approval → code<br/>CSV + PNG/PDF figures<br/>(Gate 4b)"]
     N1 -- "PLAN ONLY" --> NP["Plan written; pause<br/>(no code executed)"]
