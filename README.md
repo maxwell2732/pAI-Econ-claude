@@ -40,7 +40,9 @@ Xiaolu Wang / 王晓璐（China Agricultural University）
 
 Weilong Zhang / 章维龙（University of Cambridge）  
 
-**最后更新：** 2026 年 11 月 16 日
+**最后更新：** 2026 年 12 月 10 日
+
+**v1.6.0 — 新增 Lean 形式化验证（Stage 7a，可选）。** 在证明草图与反例搜索之间新增一个可选阶段：Claude Code 做形式化、找引理、改证明，Lean 内核判定证明是否成立。四项设计：Mathlib 优先检索、命题锁定、有界证明搜索、独立审计。命题锁定用类型系统实现，偶换命题会变成编译错误；`sorry` 靠 `#print axioms` 的传递公理闭包捕获，不靠字符串搜索；超时与进程树终止由代码强制。Agent 自批准的形式化无法达到 `VERIFIED`。**该阶段默认关闭，启用需要自行安装 Lean + elan + Lake + Mathlib**（约 7 GB 磁盘，首次准备数十分钟起），请先读[可选扩展](#可选扩展lean-形式化验证stage-7a)。详见 [CHANGELOG](./CHANGELOG.md)。
 
 **v1.5.0 — 可靠性 bug 修复。** 修复流水线只校验推导、不校验「断言是否由推导推出」的缺陷。新增三个共享检查模块（蕴含检查、逐命题验证记录、证明—代码独立规则）和一道 Gate 4R（修订后重新过门），为各 Gate 增加 12 条客观 FAIL 触发条件与 5 类不可降级发现，要求 Stage 8 对每条 CORE 声明做一次可执行反例搜索，在三个人类检查点显示逐命题证据，并补上 `settings.json` 中已注册却缺失的产物保护 hook。详见 [CHANGELOG](./CHANGELOG.md)。
 

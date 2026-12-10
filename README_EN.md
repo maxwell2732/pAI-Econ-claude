@@ -27,8 +27,11 @@
 </p>
 
 > pAI stands for principal Agentic Investigator (Abdelmoneum, Beneventano, & Poggio, 2026).
-
----
+>
+<p align="center">
+<a href="https://trendshift.io/repositories/227359?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-227359" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/227359/daily?language=TeX" alt="maxwell2732%2FpAI-Econ-claude | Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/227359?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-227359" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/227359/weekly?language=TeX" alt="maxwell2732%2FpAI-Econ-claude | Trendshift" width="250" height="55"/></a>
+</p>
 
 ## Authors
 
@@ -40,7 +43,9 @@ Xiaolu Wang (China Agricultural University)
 
 Weilong Zhang (University of Cambridge)
 
-**Last updated:** November 16, 2026
+**Last updated:** December 10, 2026
+
+**v1.6.0 — adds Lean formal verification (Stage 7a, optional).** Adds an optional stage between the proof sketch and the counterexample finder: Claude Code formalizes, finds lemmas and repairs proofs; the Lean kernel decides whether a proof holds. Four design goals: Mathlib-first lemma discovery, statement locking, bounded proof search, independent verification. Statement locking is enforced by the type system, so substituting a weaker statement becomes a compile error; a `sorry` is caught by the transitive axiom closure from `#print axioms` rather than by string search; timeouts and process-tree termination are enforced in code. A formalization an agent approved on its own behalf cannot reach `VERIFIED`. **The stage is off by default, and enabling it requires installing Lean + elan + Lake + Mathlib yourself** (about 7 GB of disk, tens of minutes and up for first-time setup); read [Optional Extension](#optional-extension-lean-formal-verification-stage-7a) first. See the [CHANGELOG](./CHANGELOG.md).
 
 **v1.5.0 — reliability bug fix.** Fixes a defect in which the pipeline verified derivations and never verified whether a claim follows from them. Adds three shared check modules (entailment ledger, per-claim verification record, proof–code independence) and Gate 4R, which re-checks any claim whose text a revision changed; twelve objective FAIL triggers and five non-downgradable finding classes across the gates; one required executable counterexample search per CORE claim at Stage 8; a per-claim evidence block at three human checkpoints; and the artifact-protection hook that `settings.json` had registered without the script existing. See the [CHANGELOG](./CHANGELOG.md).
 
