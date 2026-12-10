@@ -1,0 +1,13 @@
+{
+  "_comment": [
+    "Copy this file to lean_env.json (git-ignored) and set provider_project.",
+    "provider_project is an EXISTING Lake project whose Mathlib is already",
+    "downloaded and compiled. The harness reads its LEAN_PATH and resolves the",
+    "lean binary for the toolchain it pins. It never writes to that project,",
+    "never downloads or compiles Mathlib, and never changes a global toolchain.",
+    "Alternatively set the PAI_ECON_LEAN_PROJECT environment variable, which",
+    "takes precedence over this file.",
+    "Use forward slashes on Windows."
+  ],
+  "provider_project": "C:/Users/you/econ_proofs"
+}

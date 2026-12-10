@@ -55,6 +55,16 @@
   "deferred_propositions": [],
   "equilibrium_concept": null,
   "social_planner_benchmark": null,
+  "lean_verification": {
+    "decision": null,
+    "environment": null,
+    "formalization_approved": false,
+    "approved_by": null,
+    "claim_ids": [],
+    "status": "NOT_ATTEMPTED",
+    "status_path": null,
+    "scope_note": null
+  },
   "numerical_simulation": {
     "decision": null,
     "plan_approved": false,

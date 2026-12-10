@@ -26,6 +26,7 @@ Three properties matter.
 |---|---|
 | Stage 6 | creates one entry per labelled statement: `proposition_id`, `claim_text`, `claim_text_sha256`, `role`, `tier`, `depends_on`, `assumptions`, `source_files`; sets `proof_status: "NOT VERIFIED"` |
 | Stage 7 | appends to `source_files`; fills `independent_derivation` where it performed one; proposes nothing about status |
+| Stage 7a | fills `lean_verification`: the approved formal statements, the human approval, the axiom closure, the statement lock, and the Step 7a status. Proposes nothing about `proof_status` |
 | Stage 7b | fills `numerical_checks` including `independence_grade`, `grid`, `regime_matrix` |
 | Stage 8 | fills `counterexample_tests`, one entry per claim against its current text; may set `proof_status: "INVALID"` on a valid counterexample. A claim it rewrites gets a new ID at `NOT VERIFIED` |
 | Gates 3, 4, 4b, 6 | fill `entailment_ledger`, `support_checklist`, `gate_decision`; set `proof_status`; open and discharge `unresolved_issues` |
@@ -173,6 +174,29 @@ Field semantics follow the entry. `null` and `[]` are meaningful; omitting a req
         "cross_validation": []
       },
 
+      "lean_verification": {
+        "attempted": false,
+        "status": "NOT_ATTEMPTED",
+        "status_path": "verification/lean/lean_verification_status.json",
+        "formal_statements": [],
+        "target_theorems": [],
+        "human_approved": false,
+        "approved_by": null,
+        "scope_note": null,
+        "out_of_scope": [],
+        "lean_version": null,
+        "mathlib_rev": null,
+        "mathlib_lemmas_reused": [],
+        "auxiliary_lemmas": [],
+        "axiom_closure": {},
+        "statement_lock": null,
+        "type_lock": null,
+        "attempts_used": 0,
+        "lean_seconds": 0.0,
+        "unresolved_goals": [],
+        "findings": []
+      },
+
       "counterexample_tests": [
         {
           "target": "L3 strictness",
@@ -236,6 +260,14 @@ Field semantics follow the entry. `null` and `[]` are meaningful; omitting a req
 
 **`independence_grade`** — I0 to I4 per `prompts/proof-code-independence.md` §3. I3 or I4 caps the achievable status at `NUMERICALLY SUPPORTED`.
 
+**`lean_verification`** — Stage 7a's record, written only if Stage 7a ran. `status` takes the Step 7a vocabulary in `prompts/07a-formal-verification.md` §7, which is **separate from `proof_status`** and never written into it. Three things to keep straight:
+
+- **A Lean `VERIFIED` does not raise `proof_status`.** Only a gate assigns `proof_status`, and it does so on the whole evidence set. Stage 7a is one input.
+- **It is strong evidence for specific ledger links**, because it checks exactly what they check: L3 (strictness — Lean will not accept `<` proved only as `≤`), L4 (sign arithmetic), L6 (local to global), L8 (corner coverage). A gate may cite the axiom closure and the type lock as evidence for those links.
+- **`out_of_scope` is load-bearing.** It lists what the formalization assumed rather than proved, and what parts of the claim it did not cover. A claim whose Lean verification covered a sub-proposition may not be described as formally verified; `scope_note` and `out_of_scope` are what a gate reads to tell the difference. `status: "FORMALIZATION_REVIEW_REQUIRED"` means Lean passed and no human confirmed the formalization, so it carries no more weight than `NOT VERIFIED` at a gate.
+
+`findings` records what formalization surfaced that the proof sketch missed — a missing hypothesis, an unstated support condition, a strictness that does not hold. A finding here is routed like any other: a missing load-bearing hypothesis goes back to Stage 5 / Stage 6, and a counterexample inside the stated domain is FT-3 and class ND-2.
+
 **`regime_matrix`** — a region with no test is `NOT TESTED`, never omitted. An empty region is `EMPTY` with the argument for emptiness in the report.
 
 **`grid.exclusions`** — one entry per exclusion **reason**, each `{"reason": "...", "count": n, "derived_from_model": true|false}`. An exclusion rule that cannot be derived from the model is a gate FAIL (FT-8).
@@ -260,7 +292,8 @@ Paths referenced by the record live under the workspace:
 └── verification/
     ├── derivations/        # one file per claim re-derived: the working, not a verdict
     ├── numerical/          # optimality systems, independent reimplementations
-    └── counterexamples/    # search scripts and the instances they found
+    ├── counterexamples/    # search scripts and the instances they found
+    └── lean/               # Stage 7a: statement lock, budget, status, search log
 ```
 
 **A match/no-match table is not evidence.** In one past run, Gate 4 Check 7 recorded fifteen results as a table of ticks, which cannot be re-checked by anyone. The derivation file holds the working, so a third party can audit it.

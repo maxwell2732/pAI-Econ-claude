@@ -45,3 +45,14 @@ manuscript.log
 # Internal reliability analysis: quotes an unpublished workspace in detail.
 # Kept local; the generalizable rules live in prompts/ instead.
 reliability_audit/
+
+# Lean formal verification (Stage 7a).
+# Local environment configuration and the probe cache are machine-specific.
+lean_verification/lean_env.json
+lean_verification/lean_env_cache.json
+# Compiled Lean artifacts. The .lean sources and the JSON evidence are kept;
+# oleans are large, machine-specific, and reproducible from the sources.
+lean_proofs/build/
+*.olean
+*.ilean
+*.trace

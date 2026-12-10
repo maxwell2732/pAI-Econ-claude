@@ -146,7 +146,14 @@ Exploration/
     ├── verification/
     │   ├── derivations/                         # One file per re-derived claim: the working
     │   ├── numerical/                           # Optimality systems; independent reimplementations
-    │   └── counterexamples/                     # Search scripts and the instances found
+    │   ├── counterexamples/                     # Search scripts and the instances found
+    │   └── lean/                                # Stage 7a — statement lock, budget, status, search log
+    ├── lean_proofs/                             # Stage 7a — Lean sources (only if 7a ran)
+    │   ├── EconLean/ModelDefinitions.lean        #   LOCKED at formalization approval
+    │   ├── EconLean/ApprovedStatements.lean      #   LOCKED at formalization approval
+    │   ├── EconLean/Proofs.lean                  #   the only file proof search may modify
+    │   ├── EconLean/VerificationAudit.lean       #   type lock + #print axioms
+    │   └── build/                                #   oleans, git-ignored
     ├── initial_context/
     │   └── hypothesis.md                        # Raw user input (verbatim, never modified)
     ├── outputs/
@@ -164,6 +171,8 @@ Exploration/
     │   ├── candidate_propositions.md            # Stage 6
     │   ├── scope_notes.md                       # Stages 4–8 ← empirical-companion mode only
     │   ├── proof_sketches.md                    # Stage 7
+    │   ├── formalization_audit.md                # Stage 7a — only if 7a ran
+    │   ├── lean_verification_report.md           # Stage 7a — only if 7a ran
     │   ├── numerical_simulation_decision.md     # Stage 7b — HiL-N1 decision record (always, once decided)
     │   ├── numerical_simulation_plan.md         # Stage 7b — only if PLAN ONLY / CUSTOM / YES
     │   ├── parameter_definitions.md             # Stage 7b — only if CUSTOM / YES
@@ -209,13 +218,14 @@ Exploration/
 | 4 | Model Primitives | model_primitives.md | **Gate 2** | **HiL-4 ★ HARD STOP** |
 | 5 | Assumption Audit | assumption_audit.md | — | — |
 | 6 | Proposition Generator | candidate_propositions.md | **Gate 3** (+ **Gate EC** in empirical-companion mode) | **HiL-5** |
-| 7 | Proof Sketch | proof_sketches.md | **Gate 4** | **HiL-N1** (7b decision) |
+| 7 | Proof Sketch | proof_sketches.md | **Gate 4** | **HiL-7a** (7a decision), then **HiL-N1** (7b decision) |
+| **7a** | **Formal Verification — Lean (OPTIONAL — user opt-in only)** | lean_verification_report.md | — (feeds Gate 4 / Gate 6 evidence) | **HiL-7a** + **FORMALIZATION APPROVAL ★ HARD STOP** |
 | **7b** | **Numerical Simulation (OPTIONAL — user opt-in only)** | numerical_simulation_report.md | **Gate 4b** | **HiL-N2 + HiL-N3** |
 | 8 | Counterexample Finder | counterexamples_and_edge_cases.md | **Gate 4R** (after HiL-6, on revised claims only) | **HiL-6** |
 | 9 | Economic Interpretation | economic_interpretation.md | **Gate 5** | — |
 | 10 | Manuscript Skeleton | manuscript_skeleton.md | **Gate 6** (on manuscript.tex, before pdflatex) | ✓ DONE |
 
-**Mode-conditional rows.** Stage 0-EC and Gate EC run only when `state.json → mode == "empirical-companion"`. In `theory-development` mode the table above is exactly the pre-existing pipeline: Stages 0–10 plus 2a and 3b, with optional 7b. In `empirical-companion` mode, Stages 1 through 10 additionally apply the "Empirical-Companion Mode Addendum" section at the end of their prompt files, and HiL-5 is presented as the EMPIRICAL COMPANION CHECKPOINT.
+**Mode-conditional rows.** Stage 0-EC and Gate EC run only when `state.json → mode == "empirical-companion"`. In `theory-development` mode the table above is exactly the pre-existing pipeline: Stages 0–10 plus 2a and 3b, with optional 7a and 7b. In `empirical-companion` mode, Stages 1 through 10 additionally apply the "Empirical-Companion Mode Addendum" section at the end of their prompt files, and HiL-5 is presented as the EMPIRICAL COMPANION CHECKPOINT.
 
 ---
 
@@ -564,6 +574,51 @@ Please choose one:
 
 Log as `[HiL-5 — Empirical Companion Checkpoint] <ISO timestamp> | researcher: <choice> — <notes>`. Record the choice in `state.json` under `human_decisions.hil_5`, as in the default rendering.
 
+### HiL-7a — Formal Verification Decision (after Stage 7 + Gate 4) — OPTIONAL MODULE ENTRY
+
+Stage 7a never runs by default. After Stage 7 and Gate 4 complete, present this checkpoint before HiL-N1. Before the researcher answers, do NOT write Lean, run `lean_verify.py`, or choose a proposition to formalize.
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  HiL-7a | Formal Verification Decision (Stage 7a — optional)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Would you like to formally verify a mathematical proposition in Lean?
+
+Lean checks, deterministically, whether a proof of an exactly stated
+proposition exists. It will not accept a proof that omits a hypothesis,
+skips a case, or asserts "strictly" where only "weakly" holds.
+
+Well suited to:
+  1. comparative statics;
+  2. existence or uniqueness of an optimum;
+  3. parameter thresholds;
+  4. concavity, convexity, monotonicity;
+  5. inequalities and equilibrium conditions;
+  6. welfare orderings;
+  7. a "strictly" you are not sure is earned.
+
+NOT suited to: a whole paper, or a full dynamic programme.
+
+Lean CANNOT check that the formal statement says what your proposition
+says, that the assumptions are economically reasonable, or that the
+result is interesting. A formalization audit and your approval come
+first, before any proof search.
+
+Please choose:
+  1. SKIP           — record NOT_ATTEMPTED and continue to Stage 7b / Stage 8.
+  2. MAIN           — verify the single most important tractable proposition.
+  3. SELECT <IDs>   — verify the propositions you name.
+
+Budget (adjustable): 1 claim, 5 attempts, 120 s per Lean call, 600 s total.
+Time spent awaiting your approval is not charged to that budget.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+```
+
+Record in `outputs/formalization_audit.md` (or a `NOT_ATTEMPTED` status file on SKIP), `logs/stage-log.md`, and `state.json → human_decisions.hil_7a`. On SKIP: log `SKIPPED BY USER`, create no Lean artifacts, and proceed to HiL-N1.
+
+**The second checkpoint in this stage, FORMALIZATION APPROVAL, is a hard stop and is specified in `prompts/07a-formal-verification.md` §3.** No proof search begins before the researcher answers it, and the approval is recorded with `--approved-by "human:<name>"` and their verbatim response. An approval recorded under a non-`human:` actor caps the final status at `FORMALIZATION_REVIEW_REQUIRED`, whatever Lean reports. Do not approve on the researcher's behalf, and do not infer approval from an earlier instruction to proceed.
+
 ### HiL-N1 — Numerical Simulation Decision (after Stage 7 + Gate 4) — OPTIONAL MODULE ENTRY
 
 Stage 7b never runs by default. After Stage 7 and Gate 4 complete, ALWAYS pause and present this checkpoint. Before the researcher answers, do NOT run code, choose parameter values, generate numerical results, or generate simulation figures.
@@ -866,9 +921,46 @@ LLMs hallucinate plausible-sounding but nonexistent papers, especially for appli
 - Prompt: `prompts/07-proof-sketch.md`
 - Output: `outputs/proof_sketches.md`
 - Inputs: `outputs/candidate_propositions.md`, `outputs/model_primitives.md`, `outputs/assumption_audit.md`
-- Gate: **Gate 4** | HiL: **HiL-N1** (Numerical Simulation Decision — always presented; Stage 7b runs only on explicit user opt-in)
+- Gate: **Gate 4** | HiL: **HiL-7a** (Formal Verification Decision — always presented; Stage 7a runs only on explicit user opt-in), then **HiL-N1** (Numerical Simulation Decision — always presented; Stage 7b runs only on explicit user opt-in)
 - Where this stage re-derives a load-bearing relation, write the working to `verification/derivations/<claim_id>.md` and record the path in `verification_record.json → independent_derivation`. A match/no-match table is not evidence; the derivation file holds the working so a third party can audit it.
 - **EC mode:** also read the "Empirical-Companion Mode Addendum" at the end of the prompt file, and apply it. It requires a per-hypothesis derivability verdict and the `TARGET HYPOTHESIS NOT DERIVED` block where a target cannot be established. Gate 4 gains check EC-D.
+
+### Stage 7a — Formal Verification in Lean (OPTIONAL — USER-CONTROLLED)
+- Prompt: `prompts/07a-formal-verification.md` — **read it in full before writing any Lean**
+- Outputs: `outputs/formalization_audit.md` and `outputs/lean_verification_report.md`; Lean sources under `lean_proofs/`; machine state under `verification/lean/`
+- Inputs: `outputs/model_primitives.md`, `outputs/assumption_audit.md`, `outputs/candidate_propositions.md`, `outputs/proof_sketches.md`
+- Gate: none of its own. Its status is **evidence** for Gate 4, Gate 4R and Gate 6 | HiL: **HiL-7a** (entry decision), **FORMALIZATION APPROVAL** (★ hard stop before any proof search)
+- **⚠️ This stage NEVER runs by default.** Branching:
+
+```
+Stage 7 + Gate 4 complete
+  → present HiL-7a
+      SKIP    → `lean_verify.py skip --workspace <W> --declined-by "human:<name>"`
+                writes NOT_ATTEMPTED → log → HiL-N1 (Stage 7b decision)
+      MAIN    → select the single most important tractable proposition
+      SELECT  → the researcher names the propositions
+  → run `lean_verify.py env-check` ONCE
+      ENVIRONMENT_UNAVAILABLE → record the status, report the remedy, go to HiL-N1.
+                                Do NOT attempt proof repair.
+  → Stage 7a.1 formalize → `lean_verify.py init`
+  → Stage 7a.2 write outputs/formalization_audit.md
+  → FORMALIZATION APPROVAL ★ HARD STOP
+      APPROVE               → `lean_verify.py lock --approved-by "human:<name>"`
+      REVISE FORMALIZATION  → amend the Lean statements, re-present
+      SKIP LEAN VERIFICATION→ NOT_ATTEMPTED → HiL-N1
+  → Stage 7a.3 bounded search: `lean_verify.py attempt` per attempt, Mathlib-first
+      budget exhausted / no progress → VERIFICATION INCOMPLETE → stop, do not restart
+  → Stage 7a.4 `lean_verify.py audit`  ← this command assigns the status
+  → write outputs/lean_verification_report.md → HiL-N1
+```
+
+- **Every Lean invocation goes through `lean_verification/runner/lean_verify.py`.** It persists the attempt counter before spawning the compiler, so the budget survives an agent restart. Calling `lean` or `lake` directly bypasses the budget and is blocked by `.claude/hooks/guard-lean.sh`.
+- **Compilation success is not evidence.** Lean exits 0 on a file whose theorems rest on `sorry`. The status comes from `lean_verify.py audit`, which checks elaboration, the statement lock, the type lock, the axiom closure, a source scan, and the human gate. Never report a verdict from an exit code or from your own reading of the proof.
+- **A Lean `VERIFIED` does not by itself raise a claim's `proof_status`.** Only a gate assigns status, per `prompts/verification-record.md`. Stage 7a is strong evidence for the Entailment Ledger, especially L3 (strictness), L4 (sign arithmetic), L6 (local to global) and L8 (corner coverage).
+- **If the formalization needs an assumption the proposition lacks, loop back to Stage 5 and Stage 6.** Do not add it in Lean. The revised claim is a new claim at `NOT VERIFIED`.
+- Write a `lean_verification` block into `verification_record.json`; schema in `prompts/verification-record.md`.
+- Log: `[HiL-7a — Formal Verification Decision] <ts> | researcher: <SKIP/MAIN/SELECT> — <notes>`, `[STAGE 7a — FORMALIZATION APPROVAL] <ts> | researcher: <choice> — <notes>`, `[STAGE 7a — Lean Verification] <ts> | <status> — <claim ids>`.
+- **EC mode:** prefer the claim mapped to a core empirical hypothesis in `empirical_theory_map.md`. Do not widen the theoretical model to ease formalization, and do not lower the proof standard to agree with an empirical result.
 
 ### Stage 7b — Numerical Simulation and Computational Illustration (OPTIONAL — USER-CONTROLLED)
 - Prompt: `prompts/07b-numerical-simulation.md`
@@ -986,6 +1078,7 @@ Key fields to maintain:
 - `human_decisions` — record researcher responses at each HiL (including `hil_n1`, `hil_n2`, `hil_n3` when Stage 7b is entered)
 - `caveats` — append when gate failure is overridden with caveat
 - `numerical_simulation` — Stage 7b state: `decision` (`"YES"|"NO"|"PLAN_ONLY"|"CUSTOM"|null`), `plan_approved` (bool), `executed` (bool), `gate_4b` (verdict or null), `results_review` (HiL-N3 selections), `figures_authorized_for_manuscript` (`"main_text"|"appendix_only"|"none"|null`), `blocked_propositions` (proposition IDs blocked from Stage 10 by the Gate 4b counterexample rule)
+- `lean_verification` — Stage 7a state: `decision` (`"SKIP"|"MAIN"|"SELECT"|null`), `environment` (`"AVAILABLE"|"ENVIRONMENT_UNAVAILABLE"|null`), `formalization_approved` (bool), `approved_by`, `claim_ids`, `status` (the Step 7a status vocabulary), `status_path` (normally `"verification/lean/lean_verification_status.json"`), `scope_note`. A state file without this key reads as `decision: null` and `status: "NOT_ATTEMPTED"`, so `--resume` on a workspace created before Stage 7a existed keeps working
 - `empirical_companion` — `empirical-companion` mode state, inert in the default mode: `scope_locked` (bool), `scope_status` (`"LOCKED"|"REVISE"|null`), `target_hypotheses` (the H-labels from `empirical_scope.md`), `excluded_extensions`, `unmapped_propositions` (Gate EC check EC1), `underived_hypotheses` (Stage 7 / Gate 4 check EC-D)
 - `gate_results.gate_ec` — Gate EC verdict; stays `null` in `theory-development` mode
 - `gate_results.gate_4r` — Gate 4R verdict, one of `"PASS"`, `"FAIL"`, or `"NOT RUN — no revised claims"`. A state file without this key reads as `null`, and a resumed pre-v1.5.0 workspace that passed HiL-6 runs Gate 4R on its scope list before Stage 9

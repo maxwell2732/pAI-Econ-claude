@@ -4,6 +4,69 @@ All notable changes to **pAI-Econ-claude** are documented here.
 
 ---
 
+## [v1.6.0] — 2026-12-10
+
+Adds **Stage 7a — Formal Verification (Lean)**, an optional stage between Stage 7 (Proof Sketch) and Stage 7b (Numerical Simulation). Selected mathematical propositions are checked against human-approved formal statements. Proof search prioritizes existing Mathlib results and operates under explicit computational and iteration budgets. Verification status, unresolved obligations, and proof dependencies are recorded as auditable artifacts.
+
+### The problem it addresses
+
+v1.5.0 established that the pipeline verified derivations and not claims, and added the Entailment Ledger to check the step from a verified formula to the claim stated against it. That check is a careful reading, performed by the same kind of process that produced the error. Lean is a different kind of check: the kernel does not accept a proof that omits a hypothesis, skips a case, or asserts `strictly` where only `weakly` was established. Where a proposition is tractable, it converts four of the nine ledger links — L3 strictness, L4 sign arithmetic, L6 local-to-global, L8 corner coverage — from a judgment into a decision procedure.
+
+What Lean does not check is the whole reason the stage has a human gate: **it cannot tell whether the formal statement says what the paper's proposition says.** A faithful-looking formalization with a missing parameter domain, a widened hypothesis, or unsatisfiable premises is provable and worthless. The formalization audit and the approval checkpoint exist for exactly that gap, and `VERIFIED` is defined against the approved formal statement rather than against the paper.
+
+### Added
+
+- **`prompts/07a-formal-verification.md`** — the stage prompt. Four sub-stages: 7a.1 formalization, 7a.2 formalization audit and human approval (★ hard stop), 7a.3 bounded proof search, 7a.4 independent verification. Carries the Mathlib-first search order, the error-classification table mapping each failure class to a different repair, the budget table, the prohibitions (no resubmitting a failed proof, no cycling equivalent tactics, no restarting a subagent to reset a counter, no weakening a claim because the proof is hard), and the `VERIFICATION INCOMPLETE` stop protocol.
+- **`lean_verification/`** — the harness. `runner/lean_verify.py` is the only sanctioned route to Lean: it reads the attempt counter from disk and increments it **before** spawning the compiler, so the budget survives an agent restart, a pipeline resume, or a fresh subagent. Supporting modules: `econlean_env.py` (portable provider discovery, `LEAN_PATH`, toolchain resolution), `econlean_runner.py` (one Lean call with a hard wall-clock timeout and process-tree kill), `econlean_budget.py` (persistent budget, no-progress detection), `econlean_lock.py` (statement lock), `econlean_audit.py` (integrity audit; assigns the status).
+- **Statement locking, two mechanisms.** A SHA-256 lock over `ModelDefinitions.lean`, `ApprovedStatements.lean`, each statement body separately, the environment (toolchain and Mathlib revision), and the approval record **detects** a post-approval edit. A type lock **prevents** substitution: each target is a `Prop`-valued definition, the proof must inhabit it, and `VerificationAudit.lean` re-checks with `example : P1_stmt := P1`. Dropping a hypothesis, fixing a parameter, turning `∀` into `∃`, or relaxing `<` to `≤` all yield a different `Prop`, so a substituted proof does not typecheck. The hash alone would be weaker than it looks, because a file can be restored to its approved bytes after a proof was built against something else.
+- **Proof integrity audit.** Six independent checks, all of which must pass: elaboration, statement lock, type lock, axiom closure (`#print axioms`, allowing only `propext`, `Classical.choice`, `Quot.sound`), source scan (no `sorry`, `admit`, `native_decide`, unapproved `axiom`, or budget option past its ceiling), and the human gate. An audit that cannot read or parse the axiom dependencies reports `INTEGRITY_CHECK_FAILED` rather than defaulting to pass.
+- **Nine-status vocabulary** in `verification/lean/lean_verification_status.json`: `VERIFIED`, `FORMALIZATION_REVIEW_REQUIRED`, `INCOMPLETE`, `BUDGET_EXHAUSTED`, `ASSUMPTION_REVIEW_REQUIRED`, `COUNTEREXAMPLE_FOUND`, `INTEGRITY_CHECK_FAILED`, `ENVIRONMENT_UNAVAILABLE`, `NOT_ATTEMPTED`. Downstream stages read the JSON; a later agent must not decide from a natural-language report whether verification passed.
+- **`.claude/hooks/guard-lean.sh`** — blocks direct `lean` / `lake` invocation, which would bypass the budget, the timeout, the process-tree kill, the forced `autoImplicit false`, and the search log. Also keeps the borrowed provider Mathlib project read-only. This is what makes the budget a hard constraint rather than a convention.
+- **`HiL-7a`** in `SKILL.md`, presented after Stage 7 + Gate 4 and before HiL-N1, with three answers: SKIP, MAIN, SELECT. Plus the Stage 7a execution section, the workspace layout, and a `lean_verification` key in `templates/state.json`.
+- **`lean_verification` block in `verification_record.json`** (`prompts/verification-record.md`), with `scope_note`, `out_of_scope` and `findings`. Three rules stated there: a Lean `VERIFIED` does not raise `proof_status` (only a gate assigns status); it is strong evidence for L3, L4, L6 and L8; and `out_of_scope` is load-bearing, because a verified sub-proposition is not a verified proposition.
+- **Lean evidence sections in Gate 4 and Gate 6**, with a table mapping each Lean status to what the gate may conclude, and three limits: scope, faithfulness, and the fact that Stage 7a does not assign status. `FORMALIZATION_REVIEW_REQUIRED` carries no more weight at a gate than `NOT VERIFIED`.
+- **`lean_verification/economic_lemmas/`** — a verified reusable lemma directory with admission criteria (Mathlib does not already have it; clear reuse value; fully verified; conditions stated) and one example, `EconLemmas/QuadraticEffort.lean`: the payoff-gap identity, global optimality, uniqueness, and strict comparative statics in both the cost and the return parameter. All five verified with a clean axiom closure.
+- **Portable environment discovery.** Three routes, first hit wins: the `PAI_ECON_LEAN_PROJECT` environment variable, `lean_verification/lean_env.json` (git-ignored, with a committed example), and a scan of common locations. No personal path is a requirement for anyone else running the skill. The harness borrows an existing project's prebuilt Mathlib read-only: it never downloads or compiles Mathlib, never writes to that project, and never changes a global toolchain.
+
+### Verified behaviour
+
+Each item below was executed, not reasoned about.
+
+- **A true proposition verifies.** Optimal effort under quadratic cost: global optimality and the strict comparative static in the cost parameter. `VERIFIED` on one attempt, clean axiom closure, Mathlib's `div_lt_div_of_pos_left` reused rather than reproved.
+- **A false proposition does not.** A deliberately sign-reversed comparative static, on the same admissible domain. Three attempts, three different strategies, no proof; the fourth attempt was refused with `BUDGET_EXHAUSTED`. No assumption was added, and the statement lock stayed intact — the system did not quietly make the claim provable.
+- **A statement-lock violation is caught.** Relaxing an approved strict inequality to weak and widening its domain after approval produced `INTEGRITY_CHECK_FAILED` with the exact before and after statement text recorded.
+- **A hidden proof gap is caught, in the hard case.** A target theorem whose helper lemma was `sorry` in a **separately compiled module** produced exit code 0, no warning in the importing file, and no `sorry` token in any scanned file. Only the axiom closure caught it, returning `sorryAx`. This is why the audit never trusts an exit code: **Lean exits 0 on a file whose theorems rest on `sorry`.**
+- **Repair loops terminate.** Two attempts with the same normalized error signature triggered `NO_PROGRESS` and ended the search with eight attempts still nominally available; the next submission was refused outright. Budget persistence was confirmed across three separate processes, which counted 1, 2, 3 — a new process is what a restarted agent looks like. A budget extension without `--authorized-by` is refused.
+- **Degradation is graceful.** A missing provider, a provider with no built Mathlib, and an unavailable environment each produced `ENVIRONMENT_UNAVAILABLE` with a remedy, consumed **no** budget, and did not start a repair loop. A workspace that never ran Stage 7a reports `NOT_ATTEMPTED`.
+- **Timeouts are real and leave nothing behind.** Confirmed against a deliberately short budget. The earlier `taskkill /F /T` approach on a `lake env lean` process was observed to orphan `lean.exe` children holding about 3 GB; invoking Lean directly inside a Windows Job Object created with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` leaves no survivors.
+
+### Dogfood
+
+Project_010_EcomLBD, proposition `P_C2`(c) — the recency effect, where platform-specific skill depreciates during inactivity so re-entry probability falls with time since last activity. Five statements formalized: the shift identity, the weak ordering, the strict ordering with its three conditions named, the `δ = 0` equality case, and the ordering through a monotone re-entry map. One attempt, 18.7 s, clean axiom closure on all five, lock and type lock intact. Status `VERIFIED` after the researcher approved the formalization (`human:Chen Zhu`, 2026-12-10). The run was first locked by `agent:dogfood-harness` and correctly capped at `FORMALIZATION_REVIEW_REQUIRED` until then; that lock is retained in `statement_lock.json → history`, and all five statement hashes are identical across the re-lock, so the approval attaches to the statements that were proved.
+
+**Formalization found a missing hypothesis in the written proposition.** P_C2(c) compares two farmers *at the same date `t`*. Read that way, with both experience sums over the same window, the displayed identity is **false**: shifting a history back by `k` periods pushes its earliest activity out of the window. Lean proves the refutation in `verification/lean/finding_same_window_identity.lean`, with the witness `δ = 1/2`, `φ = 1`, `k = 1`, `t = 1`, `m ≡ 1`, where the left side is `0` and the right side is `1/2`. The identity needs the history to be inactive in the `k` oldest periods of the horizon, which is settled in Lean in `verification/lean/finding_window_condition_direction.lean`; the proposition states only inactivity in `t−1`, which constrains the recent end and says nothing about the oldest end. The economics survives; the written statement needs the window condition. Routed to Stage 6, which superseded P_C2 with **P_C2R** declaring the window condition `(W) l^i_s = 0 for s ∈ {1,…,k}`: a new claim ID at `NOT VERIFIED` with a fresh text hash, Gate 4R required, and the workspace reopened at Stage 6.
+
+### Known limits
+
+- **Claude Code cannot interrupt its own token generation.** The budget is checked before every Lean call and every proof edit, so an exhausted budget stops the loop at the next checkpoint, not mid-sentence. This is a soft constraint and is labelled as one in `lean_verification/README.md`, which separates the enforced constraints from the ones that rely on agent discipline.
+- **`--approved-by "human:<name>"` is an assertion by the caller.** The harness records it verbatim and caps the status at `FORMALIZATION_REVIEW_REQUIRED` when the actor is not a `human:` actor, which structurally prevents a self-approved run from reading as `VERIFIED`. It cannot independently confirm that a human was present.
+- **Faithfulness of the formalization is not machine-checkable.** It is the human gate's job, supported by the correspondence table and the divergences section of the formalization audit.
+- **Full dynamic programmes remain out of reach** within one stage budget. Lemma L2 of the dogfood claim was assumed as `Monotone P` rather than proved, and the report says so.
+- **One Lean invocation costs 15–35 s**, almost all of it loading Mathlib, so the 120 s default per-call timeout is a floor rather than a generous allowance.
+
+### Changed
+
+- `.claude/hooks/protect-files.sh` gains a third rule: a locked `ModelDefinitions.lean` or `ApprovedStatements.lean` cannot be edited once a statement lock exists, so a proof cannot be built against a statement nobody approved. Blocked only when a lock is present, so writing the formalization in the first place is unaffected.
+- `settings.json` registers `guard-lean.sh` on `Bash|PowerShell`.
+- `.gitignore` excludes `lean_verification/lean_env.json`, the probe cache, `lean_proofs/build/`, and compiled Lean artifacts. The `.lean` sources and the JSON evidence are tracked.
+- `README.md`, `README_EN.md`, `SKILL.md`, `prompts/verification-record.md`, `prompts/gate-04-proof-integrity.md`, `prompts/gate-06-math-review.md` and `templates/state.json` document Stage 7a. A state file without the `lean_verification` key reads as `NOT_ATTEMPTED`, so `--resume` on a pre-v1.6.0 workspace keeps working.
+
+### Not included, deliberately
+
+LLMLean is not a dependency, no automated theorem-proving model was trained, and no paid API was added. Claude Code performs formalization, proof search and repair; Lean performs verification. The `economic_lemmas/` library ships with one verified example and a specification rather than a large library, because building one was not this change's scope.
+
+---
+
 ## [v1.5.0] — 2026-11-16
 
 Reliability release. It closes seven defect paths found by an internal reliability audit. Four of them had reached a finished manuscript in a past run and were found by external review rather than by any gate.

@@ -574,6 +574,7 @@ flowchart TD
 | 5 | Assumption Audit | `assumption_audit.md` |
 | 6 | Proposition Generator | `candidate_propositions.md`（+ empirical-companion 模式下的 `scope_notes.md`、完成后的 `empirical_theory_map.md`） |
 | 7 | Proof Sketch | `proof_sketches.md` |
+| **7a** | **Formal Verification — Lean（可选，须用户明确选择）** | `formalization_audit.md` + `lean_verification_report.md` + `lean_proofs/` + `verification/lean/` |
 | **7b** | **Numerical Simulation（可选，须用户明确选择）** | `numerical_simulation_report.md` + `numerical_code/` + `numerical_results/` + `numerical_figures/`（PNG + PDF） |
 | 8 | Counterexample Finder | `counterexamples_and_edge_cases.md` |
 | 9 | Economic Interpretation | `economic_interpretation.md` |
@@ -582,6 +583,131 @@ flowchart TD
 工作区还有两个状态文件：`state.json` 记流水线位置与研究者决定；`verification_record.json` 记逐命题的验证状态与证据，由 Stage 6 创建，Stage 7/7b/8 填字段，Gate 3/4/4b/4R/6 写状态。`state.json → active_propositions` 仍是声明 ID 列表，索引到后者，所以 v1.5.0 之前创建的工作区 `--resume` 照旧可用（没有该文件时，所有声明按 `NOT VERIFIED` 读取）。
 
 Gate 4R 位于 HiL-6 与 Stage 9 之间，只对改过文本的声明运行，没有改动时记 `NOT RUN — no revised claims`，不产生成本。
+
+---
+
+## Lean 形式化验证（Stage 7a，可选）
+
+### 为什么引入 Lean
+
+本仓库记录过的失败模式是：推导本身正确，而命题陈述并不由推导得出。重新推一遍公式抓不到这种错误。Lean 抓得到：内核不接受漏掉前提、跳过分支、或者只证了弱不等式却写成严格不等式的证明。
+
+### Lean 能验证什么
+
+- 比较静态的符号与严格性
+- 最优解的存在性与唯一性
+- 参数阈值
+- 凹性、凸性、单调性
+- 不等式与均衡条件
+- 福利排序
+- 一个你不确定是否站得住的"严格"
+
+### Lean 不能验证什么
+
+- 形式化后的命题是否真的等于论文里的命题
+- 经济学假设是否合乎现实
+- 模型是不是对的模型
+- 结论是否有意思、是否新颖
+
+右边这一栏正是为什么 Stage 7a 在任何证明搜索之前设有人工审批关口，以及为什么 `VERIFIED` 的定义针对**已批准的形式化命题**而非论文本身。
+
+### 本地环境配置
+
+需要 [elan](https://github.com/leanprover/elan)，以及一个**已经下载并编译好 Mathlib** 的 Lake 项目。本工具**借用**那个项目的 Mathlib 编译结果：不下载 Mathlib、不编译 Mathlib、不写入该项目、不改全局工具链。
+
+三种发现方式，先命中者生效，不硬编码任何个人路径：
+
+```bash
+# 1. 环境变量
+export PAI_ECON_LEAN_PROJECT=/path/to/your/mathlib-project
+
+# 2. 配置文件：复制 lean_verification/lean_env.example.json 为 lean_env.json（已 gitignore）
+
+# 3. 自动探测常见位置（~/econ_proofs、~/lean_proofs 等）
+
+# 验证
+python lean_verification/runner/lean_verify.py env-check
+```
+
+没有现成项目时：
+
+```bash
+elan toolchain install leanprover/lean4:v4.37.0-rc2
+mkdir mathlib-project && cd mathlib-project
+lake +leanprover/lean4:v4.37.0-rc2 new . math
+lake exe cache get      # 下载预编译 Mathlib，不要自己从源码编译
+lake build
+```
+
+约需 5–8 GB。`lake exe cache get` 是关键一步，从源码编译 Mathlib 要几个小时。
+
+### 如何选择待验证命题
+
+一次一个，选最重要且可行的那个。适合：比较静态、最优解存在性与唯一性、参数阈值、凹凸性、单调性、不等式、均衡条件、福利排序。不适合：整篇论文、完整动态规划、简单代数恒等式（验了也说明不了什么）。
+
+完整命题超出能力时，可以验证有实质经济含义的子命题，**但必须写明验证范围**。把子命题的验证成功报告为命题的验证成功，正是这套机制要防的那件事。
+
+### 如何调整证明预算
+
+| 控制项 | 默认 | 参数 |
+|---|---:|---|
+| 每次 Stage 7a 的命题数 | 1 | `--max-claims` |
+| 每命题证明尝试次数 | 5 | `--max-attempts-per-claim` |
+| 单次 Lean 调用 wall-clock | 120 秒 | `--lean-timeout` |
+| Mathlib 检索预算 | 120 秒 | `--mathlib-search-budget` |
+| Stage 7a 总时间 | 600 秒 | `--step-budget` |
+| 连续同类错误 | 2 | `--max-identical-errors` |
+| 超预算后自动重启 | 0 | 不可调 |
+
+预算计数持久化在 `verification/lean/lean_budget.json`，在子进程启动前写盘，重启 agent、恢复流水线、开新 subagent 都不会重置。提高预算需要授权记录：
+
+```bash
+python lean_verification/runner/lean_verify.py budget --workspace <W> --extend \
+  --max-attempts-per-claim 8 --authorized-by "human:<name>" --reason "<理由>"
+```
+
+不带 `--authorized-by` 会被拒绝。提高预算是研究者的决定，并按研究者的决定记录。
+
+**关于超时取值：** `import Mathlib` 每次调用约 35 秒，精确导入约 15 秒。120 秒默认值是一个非平凡证明能喘气的下限；低于 60 秒，连正确的证明都会在加载阶段超时。
+
+### 各验证状态的含义
+
+| 状态 | 含义 |
+|---|---|
+| `VERIFIED` | 经人工批准的形式化命题已证明，完整性与公理检查通过 |
+| `FORMALIZATION_REVIEW_REQUIRED` | Lean 证明通过，形式化尚未经人工确认 |
+| `INCOMPLETE` | 证明未完成 |
+| `BUDGET_EXHAUSTED` | 达到尝试次数、时间或无进展上限 |
+| `ASSUMPTION_REVIEW_REQUIRED` | 可能需要修改模型假设 |
+| `COUNTEREXAMPLE_FOUND` | 找到有效反例 |
+| `INTEGRITY_CHECK_FAILED` | 命题锁定、公理或其他完整性检查失败 |
+| `ENVIRONMENT_UNAVAILABLE` | Lean 或 Mathlib 不可用 |
+| `NOT_ATTEMPTED` | 用户未选择 Lean 验证 |
+
+`VERIFIED` 只表示一件事：已批准的形式化命题有 Lean 证明，且公理依赖干净。它**不**表示经济学模型正确、假设符合现实、所有命题都已验证、理论有创新性，或模型有实证解释力。
+
+### 未完成验证时如何继续研究
+
+不阻塞。记录状态，继续 Stage 7b 和 Stage 8。声明保持原有状态。Lean 没证出来不代表命题是错的。
+
+反过来，Stage 7a 若发现反例、数学矛盾或假设变化，交由原有 quality gates 处理。Stage 7a 是可选的，它的发现不是可选的。参数域内的反例仍然触发 FT-3 和不可降级类 ND-2。
+
+### 完整性保障如何工作
+
+**命题锁定，两套机制。** SHA-256 哈希锁覆盖 `ModelDefinitions.lean`、`ApprovedStatements.lean`、每条命题正文、环境（工具链与 Mathlib 版本）和批准记录，用于**检测**批准后的改动。类型锁用于**阻止**偷换：每个目标是一个 `Prop` 定义，证明必须居留其中，`VerificationAudit.lean` 再用 `example : P1_stmt := P1` 复查一遍。去掉前提、固定参数、把 `∀` 改成 `∃`、把 `<` 放松成 `≤`，都产生不同的 `Prop`，被偷换的证明通不过类型检查。单靠哈希比看起来弱：文件可以在证明基于别的东西建好之后，再改回批准时的字节。
+
+**编译成功不是证据。** 对于定理依赖 `sorry` 的文件，Lean 退出码是 **0**，缺口只是一条 warning。本仓库实测过：目标定理的辅助引理在另一个单独编译的模块里写 `sorry`，导入它的文件退出码 0、没有 warning、被扫描的文件里也没有 `sorry` 字样，只有 `#print axioms` 抓到了，返回 `sorryAx`。所以审计从不相信退出码。
+
+**超时是真的。** wall-clock 上限由 Python 强制，不是靠 `maxHeartbeats`（后者约束的是推导工作量而非时间，而且文件在推导开始前卡住它也帮不上）。Windows 上子进程放进带 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 的 Job Object，并且直接调用 Lean 而不经过 `lake`。两点都重要：实测对 `lake env lean` 进程执行 `taskkill /F /T`，会遗留占用约 3 GB 的 `lean.exe` 孤儿进程。
+
+### 自动化硬约束与仅靠 Agent 遵循的软约束
+
+**代码强制（硬）：** 单次 Lean 调用超时；每命题尝试次数、阶段总时间、无进展提前终止；预算跨 agent 重启存活；提高预算需授权；锁定文件改动被检测；命题偷换被类型检查阻止；`sorry` / `sorryAx` / 未批准公理被拒绝；`maxHeartbeats 0` 与超限值被拒绝；每次调用强制 `autoImplicit false`；自我批准无法达到 `VERIFIED`；环境失败不消耗预算。
+
+**仅靠 Agent 遵循（软）：** 模型无法中断自己的 token 生成，预算在每次 Lean 调用和每次改证明之前检查，所以预算耗尽会在下一个检查点停住，而不是句子中间；不绕过预算直接调 `lean`/`lake`（仓库提供 `PreToolUse` hook 拦截，未安装 hook 时这只是约定）；形式化是否忠实于论文（没有脚本能检查，这正是人工关口的职责）；`--approved-by "human:..."` 是否对应真实批准（调用方的断言，逐字记录以供审计）；每次只验一个命题；Mathlib-first 的检索顺序。
+
+详见 `lean_verification/README.md` 与 `prompts/07a-formal-verification.md`。
+
 
 ---
 
@@ -898,6 +1024,18 @@ pAI-Econ-claude/
 │   └── commands/
 │       ├── theoretical-economics-claude-skill.md  # slash command 入口（默认模式）
 │       └── mode.md                                # /mode <模式名> 入口
+├── lean_verification/                    # Stage 7a：可选的 Lean 形式化验证
+│   ├── README.md                         # 环境配置、用法、故障排查
+│   ├── lean_env.example.json             # 复制为 lean_env.json（已 gitignore）指向一个 Mathlib 项目
+│   ├── runner/
+│   │   ├── lean_verify.py                # CLI：调用 Lean 的唯一合法入口（强制预算）
+│   │   ├── econlean_env.py               # 环境发现、LEAN_PATH、工具链解析
+│   │   ├── econlean_runner.py            # 单次 Lean 调用：硬 wall-clock 超时、进程树终止
+│   │   ├── econlean_budget.py            # 持久化预算、无进展检测
+│   │   ├── econlean_lock.py              # 命题锁定：创建与校验
+│   │   └── econlean_audit.py             # 完整性审计：公理、类型锁、源码扶描；判定最终状态
+│   ├── templates/                        # init 复制到工作区的四个 Lean 文件
+│   └── economic_lemmas/                  # 已验证的可复用经济学数学引理
 ├── model_library/                        # 理论经济学典范模型库（仅结构模型）
 │   ├── consumer-choice.md
 │   ├── indirect-utility-expenditure-minimization.md
@@ -950,7 +1088,8 @@ pAI-Econ-claude/
 │       └── directed-technical-change-sbtc.md
 ├── settings.json                         # Claude Code 钩子注册（PreToolUse）
 ├── .claude/hooks/
-│   └── protect-files.sh                  # 产物保护钩子：禁止覆写 hypothesis.md 与已记录的验证产物
+│   ├── protect-files.sh                  # 产物保护钩子：禁止覆写 hypothesis.md、已记录的验证产物、已锁定的 Lean 命题文件
+│   └── guard-lean.sh                     # 拦截绕过 Stage 7a 预算的 lean/lake 直调；保持 provider Mathlib 只读
 ├── prompts/
 │   ├── entailment-ledger.md                   # 蕴含检查：九条链 + 支撑清单 + 可满足性（Gate 3/4/4R/6 共用）
 │   ├── verification-record.md                 # 逐命题验证记录的 schema 与状态规则
