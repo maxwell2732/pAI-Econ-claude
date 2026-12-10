@@ -261,6 +261,7 @@ table is the index; the addendum in each file is the operative text.
 | **HiL-5** | Rendered as the EMPIRICAL COMPANION CHECKPOINT above. |
 | Stage 7 — Proof Sketch | Per-hypothesis derivability verdict; `TARGET HYPOTHESIS NOT DERIVED` where needed. |
 | Gate 4 — Proof Integrity | New check EC-D: is every target hypothesis actually derived? |
+| Stage 7a — Formal Verification (Lean) | Optional, user opt-in. Prefer the claim mapped to a core target hypothesis in `empirical_theory_map.md`. Do not widen the theoretical model to ease formalization, and do not lower the proof standard to agree with an empirical result. A counterexample inside the declared empirical domain still triggers its gate. |
 | Stage 7b — Numerical Simulation | Recommend only on the three narrow triggers. |
 | Stage 8 — Counterexample Finder | Declared domain first. Inside-domain reversal is a failure; outside-domain goes to `scope_notes.md`. The required executable search per CORE claim runs inside the declared domain first. |
 | Gate 4R — Revision Re-gate | Position unchanged (after HiL-6, before Stage 9). Three mode additions: an added hypothesis is re-checked against the `ADDED-FOR-TARGET` rule; a restricted domain must still contain the declared empirical domain; a revision that excludes an inside-domain counterexample by stepping outside the sample fails. Every revised claim's row in `empirical_theory_map.md` is updated. |

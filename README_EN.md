@@ -592,6 +592,7 @@ flowchart TD
 | 5 | Assumption Audit | `assumption_audit.md` |
 | 6 | Proposition Generator | `candidate_propositions.md` (plus `scope_notes.md` and the completed `empirical_theory_map.md` in empirical-companion mode) |
 | 7 | Proof Sketch | `proof_sketches.md` |
+| **7a** | **Formal Verification — Lean (optional, user opt-in)** | `formalization_audit.md` + `lean_verification_report.md` + `lean_proofs/` + `verification/lean/` |
 | **7b** | **Numerical Simulation (optional, user opt-in)** | `numerical_simulation_report.md` + `numerical_code/` + `numerical_results/` + `numerical_figures/` (PNG + PDF) |
 | 8 | Counterexample Finder | `counterexamples_and_edge_cases.md` |
 | 9 | Economic Interpretation | `economic_interpretation.md` |
@@ -600,6 +601,203 @@ flowchart TD
 A workspace carries two state files. `state.json` holds the pipeline position and the researcher's decisions. `verification_record.json` holds per-claim verification status and evidence: Stage 6 creates it, Stages 7, 7b and 8 fill claim fields, and Gates 3, 4, 4b, 4R and 6 write statuses and decisions. `state.json → active_propositions` stays a list of claim IDs indexing into it, so `--resume` on a workspace created before v1.5.0 keeps working (with no record file, every claim reads as `NOT VERIFIED`).
 
 Gate 4R sits between HiL-6 and Stage 9, runs on changed claim text only, and records `NOT RUN — no revised claims` at no cost when nothing changed.
+
+---
+
+## Lean Formal Verification (Stage 7a, optional)
+
+Optional Lean-based formal verification checks selected mathematical
+propositions against human-approved formal statements. Proof search prioritizes
+existing Mathlib results and operates under explicit computational and iteration
+budgets. Verification status, unresolved obligations, and proof dependencies are
+recorded as auditable artifacts.
+
+### Why Lean
+
+The failure mode this repository has recorded is a claim whose derivation is
+correct and whose *statement* does not follow from it. Re-deriving the formula
+does not catch it. Lean does: the kernel will not accept a proof that omits a
+hypothesis, skips a case, or asserts `strictly` where only `weakly` was proved.
+
+### What Lean can verify
+
+- the sign and strictness of a comparative static
+- existence and uniqueness of an optimum
+- parameter thresholds
+- concavity, convexity, monotonicity
+- inequalities and equilibrium conditions
+- welfare orderings
+- a `strictly` you are not sure is earned
+
+### What Lean cannot verify
+
+- that the formal statement says what the paper's proposition says
+- that the economic assumptions are reasonable
+- that the model is the right model
+- that the result is interesting or novel
+
+The right-hand column is why Stage 7a has a human approval gate before any proof
+search, and why `VERIFIED` is defined against **the approved formal statement**
+rather than against the paper.
+
+### Configuring Lean and Mathlib locally
+
+You need [elan](https://github.com/leanprover/elan) and an existing Lake project
+with Mathlib **already downloaded and compiled**. The harness **borrows** that
+project's Mathlib build: it never downloads Mathlib, never compiles it, never
+writes to that project, and never changes a global toolchain.
+
+Three discovery routes, first hit wins, no hardcoded personal path:
+
+```bash
+# 1. environment variable
+export PAI_ECON_LEAN_PROJECT=/path/to/your/mathlib-project
+
+# 2. config file: copy lean_verification/lean_env.example.json to lean_env.json (git-ignored)
+
+# 3. auto-discovery of common locations (~/econ_proofs, ~/lean_proofs, ...)
+
+# verify
+python lean_verification/runner/lean_verify.py env-check
+```
+
+If you have no such project:
+
+```bash
+elan toolchain install leanprover/lean4:v4.37.0-rc2
+mkdir mathlib-project && cd mathlib-project
+lake +leanprover/lean4:v4.37.0-rc2 new . math
+lake exe cache get      # downloads the prebuilt Mathlib; do not compile it yourself
+lake build
+```
+
+Expect 5–8 GB. `lake exe cache get` is the step that matters: compiling Mathlib
+from source takes hours.
+
+### Choosing what to verify
+
+One proposition per run, the most important tractable one. Good targets:
+comparative statics, existence or uniqueness of an optimum, parameter
+thresholds, concavity or convexity, monotonicity, inequalities, equilibrium
+conditions, welfare orderings. Poor targets: a whole paper, a full dynamic
+programme, trivial algebraic identities (they verify nothing worth the budget).
+
+Where the full proposition is out of reach, a sub-proposition with real economic
+content is acceptable **with its scope stated**. Reporting a verified
+sub-proposition as a verified proposition is the specific failure this harness
+exists to prevent.
+
+### Adjusting the proof budget
+
+| Control | Default | Flag |
+|---|---:|---|
+| claims per Stage 7a | 1 | `--max-claims` |
+| attempts per claim | 5 | `--max-attempts-per-claim` |
+| wall-clock per Lean call | 120 s | `--lean-timeout` |
+| Mathlib search budget | 120 s | `--mathlib-search-budget` |
+| Stage 7a total | 600 s | `--step-budget` |
+| consecutive identical errors | 2 | `--max-identical-errors` |
+| automatic restarts after exhaustion | 0 | not adjustable |
+
+Counters persist in `verification/lean/lean_budget.json` and are written before
+the subprocess starts, so restarting the agent, resuming the pipeline, or
+spawning a subagent does not reset them. Raising a limit needs an authorization
+on the record:
+
+```bash
+python lean_verification/runner/lean_verify.py budget --workspace <W> --extend \
+  --max-attempts-per-claim 8 --authorized-by "human:<name>" --reason "<why>"
+```
+
+`--extend` without `--authorized-by` is refused. A budget increase is the
+researcher's decision and is recorded as theirs.
+
+**On timeouts:** `import Mathlib` costs about 35 s per invocation against about
+15 s for targeted imports. The 120 s default is the floor at which a non-trivial
+proof can breathe; below roughly 60 s even a correct proof times out on import
+alone.
+
+### Reading the verification statuses
+
+| Status | Meaning |
+|---|---|
+| `VERIFIED` | human-approved formal statement proved; integrity and axiom checks passed |
+| `FORMALIZATION_REVIEW_REQUIRED` | Lean proof passed; formalization not yet human-confirmed |
+| `INCOMPLETE` | proof not finished |
+| `BUDGET_EXHAUSTED` | attempt, time, or no-progress limit reached |
+| `ASSUMPTION_REVIEW_REQUIRED` | the model's assumptions may need to change |
+| `COUNTEREXAMPLE_FOUND` | a valid counterexample was found |
+| `INTEGRITY_CHECK_FAILED` | lock, axiom, or other integrity check failed |
+| `ENVIRONMENT_UNAVAILABLE` | Lean or Mathlib not usable |
+| `NOT_ATTEMPTED` | the researcher did not select Lean verification |
+
+`VERIFIED` means one thing: the approved formal statement has a Lean proof with
+a clean axiom closure. It does **not** mean the economic model is correct, the
+assumptions are realistic, every proposition was checked, the theory is novel,
+or the model has empirical content.
+
+### Continuing without a finished verification
+
+Nothing blocks. Record the status and continue to Stage 7b and Stage 8. The
+claim keeps whatever status it had. **Lean failing to prove something does not
+make it false.**
+
+Conversely, if Stage 7a finds a counterexample, a contradiction, or an
+assumption change, the existing quality gates handle it. Stage 7a being optional
+does not make its findings optional: a counterexample inside the stated
+parameter domain is still FT-3 and non-downgradable class ND-2.
+
+### How the integrity guarantees work
+
+**Statement locking, two mechanisms.** A SHA-256 lock over
+`ModelDefinitions.lean`, `ApprovedStatements.lean`, each statement body, the
+environment, and the approval record *detects* a post-approval edit. The type
+lock *prevents* substitution: each target is a `Prop`-valued definition, the
+proof must inhabit it, and `VerificationAudit.lean` re-checks with
+`example : P1_stmt := P1`. Dropping a hypothesis, fixing a parameter, turning
+`∀` into `∃`, or relaxing `<` to `≤` all yield a different `Prop`, so a
+substituted proof does not typecheck. The hash alone would be weaker than it
+looks, since a file can be restored to its approved bytes after a proof was
+built against something else.
+
+**Compilation success is not evidence.** Lean exits **0** on a file whose
+theorems rest on `sorry`; the gap is only a warning. Tested here: a target
+theorem whose helper lemma was `sorry` in a separately compiled module produced
+exit code 0, no warning in the importing file, and no `sorry` token in any
+scanned file. Only `#print axioms` caught it, returning `sorryAx`. The audit
+therefore never trusts an exit code.
+
+**Real timeouts.** The wall-clock limit is enforced in Python, not by
+`maxHeartbeats` (which bounds elaboration work, not time, and does not help if a
+file hangs before elaboration starts). On Windows the child runs inside a Job
+Object created with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, and Lean is invoked
+directly rather than through `lake`. Both matter: `taskkill /F /T` on a
+`lake env lean` process was observed to orphan `lean.exe` children holding
+about 3 GB.
+
+### Hard constraints versus agent discipline
+
+**Enforced in code (hard):** wall-clock timeout per Lean call; attempts per
+claim, stage time, and no-progress early stop; budget survives an agent restart;
+budget extension requires authorization; locked-file edits detected;
+statement substitution prevented by a Lean type check; `sorry`, `sorryAx` and
+unapproved axioms rejected; `maxHeartbeats 0` and excessive ceilings rejected;
+`autoImplicit` forced off on every invocation; a self-approval cannot reach
+`VERIFIED`; an environment failure consumes no budget.
+
+**Agent discipline only (soft):** the model cannot interrupt its own token
+generation, so the budget is checked before every Lean call and every proof edit
+and an exhausted budget stops the loop at the next checkpoint rather than
+mid-sentence; not calling `lean`/`lake` directly to bypass the budget (the
+repository ships a `PreToolUse` hook that blocks it, but without the hook
+installed this is convention); whether the formalization is faithful to the
+paper (no script can check this, which is what the human gate is for); whether
+`--approved-by "human:..."` names a real approval (an assertion by the caller,
+recorded verbatim for audit); one proposition per run; the Mathlib-first search
+ordering.
+
+See `lean_verification/README.md` and `prompts/07a-formal-verification.md`.
+
 
 ---
 
@@ -918,7 +1116,20 @@ pAI-Econ-claude/
 │   │   ├── theoretical-economics-claude-skill.md  # slash command entry (default mode)
 │   │   └── mode.md                                # /mode <mode-name> entry
 │   └── hooks/
-│       └── protect-files.sh               # Artifact protection: no overwrite of hypothesis.md or a recorded verification artifact
+│       ├── protect-files.sh               # Artifact protection: no overwrite of hypothesis.md, a recorded verification artifact, or a locked Lean statement file
+│       └── guard-lean.sh                  # Blocks direct lean/lake calls that would bypass the Stage 7a budget; keeps the provider Mathlib read-only
+├── lean_verification/                    # Stage 7a: optional Lean formal verification
+│   ├── README.md                         # Environment setup, usage, troubleshooting
+│   ├── lean_env.example.json             # Copy to lean_env.json (git-ignored) to point at a Mathlib project
+│   ├── runner/
+│   │   ├── lean_verify.py                # CLI: the only sanctioned route to Lean (budget-enforcing)
+│   │   ├── econlean_env.py               # Provider discovery, LEAN_PATH, toolchain resolution
+│   │   ├── econlean_runner.py            # One Lean call: hard wall-clock timeout, process-tree kill
+│   │   ├── econlean_budget.py            # Persistent budget, no-progress detection
+│   │   ├── econlean_lock.py              # Statement lock: create and verify
+│   │   └── econlean_audit.py             # Integrity audit: axioms, type lock, source scan; assigns the status
+│   ├── templates/                        # The four Lean files `init` copies into a workspace
+│   └── economic_lemmas/                  # Verified reusable economic mathematics
 ├── model_library/                        # Canonical theoretical economics model library (structural models only)
 │   ├── consumer-choice.md
 │   ├── indirect-utility-expenditure-minimization.md

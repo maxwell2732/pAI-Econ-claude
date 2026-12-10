@@ -13,6 +13,7 @@ Stage 7 (Proof Sketch)
 - `outputs/assumption_audit.md`
 - `verification_record.json`
 - `prompts/entailment-ledger.md` (read in full before Check 8)
+- `verification/lean/lean_verification_status.json` **if Stage 7a ran** (machine-readable Lean status; absent means Stage 7a did not run)
 
 ## Before evaluating: the obligation preamble
 
@@ -33,6 +34,45 @@ This gate does not verify that proofs are complete. Proof sketches are expected 
 3. No proof step relies on an assumption NOT listed in the model
 4. The overall proof strategy is logically coherent (even if incomplete)
 5. The key algebra (FOCs, closed forms, comparative-statics signs) survives an independent re-derivation
+
+## Lean evidence, where Stage 7a ran
+
+If `verification/lean/lean_verification_status.json` exists, read it. Read the
+JSON, never `lean_verification_report.md` alone: the prose is for humans and a
+gate must not infer a verdict from it.
+
+| What the JSON says | What this gate may conclude |
+|---|---|
+| `status: "VERIFIED"` | the approved formal statement has a Lean proof with a clean axiom closure, an intact statement lock, and a human-approved formalization. **Strong evidence**, for the links below, on the scope stated in `scope`/`out_of_scope` |
+| `status: "FORMALIZATION_REVIEW_REQUIRED"` | Lean proved something and no human confirmed it is the right something. Carries **no more weight than `NOT VERIFIED`** |
+| `status: "INTEGRITY_CHECK_FAILED"` | an integrity check failed. Read `blocking_findings`. A `SORRY_AXIOM` or a `STATEMENT_LOCK_VIOLATION` is evidence **against** the proof, not neutral |
+| `status: "COUNTEREXAMPLE_FOUND"` | FT-3, non-downgradable class ND-2 |
+| `BUDGET_EXHAUSTED`, `INCOMPLETE`, `ENVIRONMENT_UNAVAILABLE`, `NOT_ATTEMPTED` | no evidence either way. **Not** a mark against the claim |
+
+A `VERIFIED` Lean status is strong evidence for exactly the links Lean checks:
+**L3** (strictness — the kernel will not accept `<` proved only as `≤`),
+**L4** (sign arithmetic), **L6** (local to global), **L8** (corner coverage).
+Where this gate cites it, name the theorem and the statement it inhabits.
+
+Three limits, and they are what stop a Lean status from doing more work than it can.
+
+1. **Scope.** Compare `scope`, `out_of_scope` and `approved_statements` against
+   the claim as written. Stage 7a routinely formalizes a sub-proposition. If the
+   formalized statements do not cover the claim, the Lean status is evidence for
+   the part they cover and silence on the rest. **A sub-proposition verified is
+   not the proposition verified.**
+2. **Faithfulness.** Lean cannot check that the formal statement says what the
+   proposition says. That is `outputs/formalization_audit.md` and the human
+   approval; read the audit's divergences section.
+3. **It does not assign status.** A Lean `VERIFIED` does not by itself make a
+   claim `VERIFIED`. This gate still needs the rest of the evidence set in
+   `prompts/verification-record.md`, and the `independent_derivation`
+   requirement is not discharged by a Lean proof the same session wrote.
+
+Record what you used in `verification_record.json → lean_verification`, and
+cite it in the ledger lines it supports.
+
+---
 
 ## Evaluation Criteria
 

@@ -58,6 +58,23 @@ case "$norm" in
     ;;
 esac
 
+# ---- Rule 3: a locked Lean statement file is not edited during proof search --
+# Stage 7a locks ModelDefinitions.lean and ApprovedStatements.lean when the
+# researcher approves the formalization. The integrity audit would catch an edit
+# afterwards by its hash, but catching it at the write is better: it stops a
+# proof from being built against a statement nobody approved. Blocked only once
+# a lock exists, so writing the formalization in the first place is unaffected.
+case "$norm" in
+  */lean_proofs/EconLean/ModelDefinitions.lean|*/lean_proofs/EconLean/ApprovedStatements.lean)
+    ws="${norm%/lean_proofs/EconLean/*}"
+    if [ -f "$ws/verification/lean/statement_lock.json" ]; then
+      block "This file is locked by a Stage 7a formalization approval: $norm"             "Only Proofs.lean may change during proof search. Editing the model definitions or the approved statements replaces the proposition the researcher reviewed, and the integrity audit reports STATEMENT LOCK VIOLATION.
+
+If the proposition needs a different assumption, return to Stage 5 (Assumption Audit) and Stage 6 (Proposition Generation), revise it there, re-run the formalization audit, and take a fresh approval. The revised claim is a new claim at NOT VERIFIED."
+    fi
+    ;;
+esac
+
 # Deliberately NOT enforced here: a guard against whole-file Write over a
 # completed stage artifact such as candidate_propositions.md. A gate failure
 # with LOOP BACK TO STAGE 6 legitimately re-runs that stage and rewrites its
