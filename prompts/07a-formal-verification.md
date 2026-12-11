@@ -352,6 +352,62 @@ What no script can check, and which stays with the researcher: whether the
 assumptions are economically sensible, whether they are jointly satisfiable in
 a meaningful way, and whether the formalization is faithful to the paper.
 
+### The VS Code integration is written automatically
+
+`audit` ends by writing the editor integration into `lean_proofs/`, for every
+verdict and not only `VERIFIED` — a failed integrity check is when the InfoView
+is most useful. It is never fatal: if it cannot be written, `audit` reports
+`"vscode": {"status": "SKIPPED", "reason": ...}` and the verdict is unaffected.
+
+Tell the researcher the command `audit` printed under `vscode.open_command`:
+
+```bash
+powershell -ExecutionPolicy Bypass -File <workspace>/lean_proofs/open_in_vscode.ps1
+```
+
+To regenerate without re-auditing:
+
+```bash
+python lean_verification/runner/lean_verify.py vscode --workspace Exploration/Project_NNN_<Abbrev>
+```
+
+**Why a launcher rather than "open folder".** The Step 7a workspace is
+deliberately not a Lake project: it borrows a provider project's compiled
+Mathlib and calls `lean` directly, so nothing here downloads or rebuilds
+Mathlib. Two things then have to be supplied that Lake would otherwise supply.
+
+- **The compiler version.** A generated `lean-toolchain` pins the provider's
+  toolchain, so the extension asks elan for the compiler that built the oleans
+  it is about to load. Without it elan hands over its default version and every
+  olean fails to load.
+- **The module search path.** With no lakefile the extension runs
+  `lean --server`, which takes its search path from `LEAN_PATH` in its
+  environment. vscode-lean4 0.0.244 removed the `lean4.serverEnv` setting that
+  could once supply this per workspace, and the surviving
+  `lean4.envPathExtensions` extends `PATH`, a different variable. So the
+  environment must come from whatever process starts VS Code, which is what the
+  launcher is.
+
+The launcher re-resolves the environment on each run, rebuilds only this
+workspace's own missing oleans (`build/` is git-ignored, so a fresh clone has
+none), sets `LEAN_PATH` **in its own process only**, and starts a new window.
+No global or user environment variable is changed, the provider project is never
+written, `lake` is never invoked, and no `EconLean/*.lean` is touched, so the
+statement lock cannot be disturbed.
+
+`lean4.serverArgs` carries `-D autoImplicit=false -D relaxedAutoImplicit=false`,
+the options the harness compiles with, so the editor applies the same strictness
+as verification. Confirmed reaching the worker process, not merely the server.
+
+**The limitation to pass on.** Reopening the folder from VS Code's *Recent*
+list starts a process with no `LEAN_PATH`, and Mathlib then fails with
+`unknown module prefix 'Mathlib'`. The generated `tasks.json` detects this on
+folder open and prints the fix. Recovery is to run the launcher again, or
+**Terminal → Run Task → Lean: relaunch with the Lean environment**.
+
+Opening a file in the editor cannot change a verdict. Verdicts come only from
+`audit`, which recompiles from source and re-checks the locks.
+
 ---
 
 ## 6. Statement locking, and what to do when the statement is wrong
@@ -403,7 +459,13 @@ novel, or the model has empirical content. Say so wherever the status appears.
 <workspace>/
 ├── lean_proofs/
 │   ├── EconLean/{ModelDefinitions,ApprovedStatements,Proofs,VerificationAudit}.lean
-│   └── build/                              # oleans, git-ignored
+│   ├── build/                              # oleans, git-ignored
+│   ├── lean-toolchain                      # generated; pins the provider's toolchain
+│   ├── open_in_vscode.ps1                  # generated; the supported way to open this
+│   ├── EconLean.code-workspace             # generated
+│   ├── README_VSCODE.md                    # generated
+│   └── .vscode/{settings,tasks,extensions}.json
+│       └── lean_env.generated.json         # machine-specific paths, git-ignored
 ├── verification/lean/
 │   ├── statement_lock.json
 │   ├── lean_budget.json

@@ -15,6 +15,7 @@ Commands
   skip      --workspace W   Record NOT_ATTEMPTED when the researcher declines.
   budget    --workspace W   Show the budget, or extend it with authorization.
   status    --workspace W   Print lean_verification_status.json.
+  vscode    --workspace W   Write the VS Code integration for the Lean workspace.
 
 Usage is documented in prompts/07a-formal-verification.md and
 lean_verification/README.md.
@@ -31,6 +32,12 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from econlean_vscode import (  # noqa: E402
+    VSCodeGenerationError,
+    generate as generate_vscode_integration,
+    missing_oleans,
+)
 
 # Lean output and Lean source both contain mathematical Unicode. On a Windows
 # console whose code page is GBK (or any non-UTF-8 locale) printing it raises
@@ -600,6 +607,13 @@ def cmd_audit(args) -> int:
         "blocking_count": len(status["blocking_findings"]),
     })
 
+    # Step 7a ends here, so refresh the VS Code integration now: the researcher
+    # can open the workspace and read the definitions, the statements, the
+    # proofs and the axiom audit in the InfoView. Done for every verdict, not
+    # only VERIFIED -- a failed integrity check is when the InfoView is most
+    # useful. Never fatal; a verdict does not depend on an editor config.
+    vscode_report = _refresh_vscode_integration(workspace, env=env)
+
     printable = {
         "status": status["status"],
         "status_file": str(path).replace("\\", "/"),
@@ -610,6 +624,11 @@ def cmd_audit(args) -> int:
         "approved_by": status.get("approved_by"),
         "warnings": status.get("warnings", []),
         "type_lock": status["checks"]["type_lock"]["verdict"],
+        "vscode": {
+            "status": vscode_report.get("status"),
+            "open_command": vscode_report.get("open_command"),
+            "reason": vscode_report.get("reason"),
+        },
         "target_theorems": target_theorems,
         "budget": status["budget"],
     }
@@ -684,6 +703,33 @@ def cmd_status(args) -> int:
         return _emit(json.load(fh), 0)
 
 
+def _refresh_vscode_integration(workspace: Path, env=None) -> Dict[str, object]:
+    """Write the VS Code integration, reporting failure without raising.
+
+    Called at the end of `audit` so that a verified workspace is always
+    openable in the editor. It is deliberately non-fatal: the integration is a
+    convenience, and a verification verdict must never depend on whether an
+    editor config could be written.
+    """
+    try:
+        return generate_vscode_integration(workspace, env=env)
+    except (EnvironmentUnavailable, VSCodeGenerationError, OSError) as exc:
+        return {"status": "SKIPPED", "reason": "{}: {}".format(type(exc).__name__, exc)}
+
+
+def cmd_vscode(args) -> int:
+    workspace = Path(args.workspace).resolve()
+    try:
+        report = generate_vscode_integration(
+            workspace, force_probe=getattr(args, "force_probe", False)
+        )
+    except EnvironmentUnavailable as exc:
+        return _emit(exc.to_dict(), 3)
+    except VSCodeGenerationError as exc:
+        return _emit({"status": "ERROR", "reason": str(exc)}, 2)
+    return _emit(report, 0)
+
+
 # ---------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -746,6 +792,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--declined-by", help="who declined, e.g. 'human:<name>'")
     sp.add_argument("--claim-id", action="append")
     sp.set_defaults(func=cmd_skip)
+
+    sp = sub.add_parser(
+        "vscode",
+        help="write the VS Code integration (lean-toolchain, launcher, workspace)",
+    )
+    sp.add_argument("--workspace", required=True)
+    sp.add_argument("--force-probe", action="store_true", dest="force_probe",
+                    help="re-probe the Lean environment instead of using the cache")
+    sp.set_defaults(func=cmd_vscode)
 
     sp = sub.add_parser("status", help="print the machine-readable status")
     sp.add_argument("--workspace", required=True)

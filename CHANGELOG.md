@@ -4,6 +4,42 @@ All notable changes to **pAI-Econ-claude** are documented here.
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Stage 7a writes a VS Code integration, so the Lean work can be read in the editor.** `lean_verify.py audit` now ends by generating, inside `lean_proofs/`: a `lean-toolchain` pinning the provider's toolchain, `open_in_vscode.ps1`, `EconLean.code-workspace`, `README_VSCODE.md`, and `.vscode/{settings,tasks,extensions}.json`. New module `lean_verification/runner/econlean_vscode.py` and new subcommand `lean_verify.py vscode --workspace W` to regenerate without re-auditing.
+
+  **The problem.** A Step 7a workspace is deliberately not a Lake project: it borrows a provider project's already-compiled Mathlib and calls `lean` directly, which is what keeps the harness from ever downloading or rebuilding Mathlib. Opening that directory in VS Code therefore failed twice over. With no `lean-toolchain`, the extension asked elan for the project's Lean version and got elan's default, frequently a different release from the one that compiled the oleans, so every olean failed to load. With no lakefile, the extension runs `lean --server` rather than `lake serve`, and a standalone server takes its module search path from `LEAN_PATH` in its environment; nothing set it, so `import Mathlib` failed with `unknown module prefix 'Mathlib'`.
+
+  **Why a launcher rather than a settings file.** `LEAN_PATH` can only reach the language server through the environment of the process that starts VS Code. vscode-lean4 0.0.244 removed the `lean4.serverEnv` setting that once allowed it to be set per workspace, and the surviving `lean4.envPathExtensions` extends `PATH`, a different variable. The extension's own source confirms the mechanism: it builds the server environment from `process.env` and selects the compiler through elan's `+<toolchain>` argument, which is what makes the generated `lean-toolchain` sufficient for the version half of the problem.
+
+  **Constraints held.** The generator never writes the provider project, never invokes `lake`, never downloads or compiles Mathlib, and never changes a global or user environment variable — `LEAN_PATH` is set in the launcher's own process and inherited by the VS Code it starts, and nothing persists after it exits. It never touches `EconLean/*.lean`, so the statement lock cannot be disturbed; a whitelist (`GENERATED_FILES`) enforces this rather than convention. Generation is non-fatal: when it fails, `audit` reports `"vscode": {"status": "SKIPPED", "reason": ...}` and the verdict is unaffected, because a verification verdict must never depend on whether an editor config could be written.
+
+  **Editor strictness matches the harness.** `lean4.serverArgs` carries `-D autoImplicit=false -D relaxedAutoImplicit=false`, the options Step 7a compiles with. `autoImplicit` is the one that matters: left on, a typo in a type name becomes a silently universally-quantified variable, so the editor would accept a statement the harness rejects.
+
+  **Missing oleans are rebuilt, Mathlib is not.** A standalone server resolves `import EconLean.Foo` from `build/EconLean/Foo.olean`, and `build/` is git-ignored, so a fresh clone has none and every internal import would read as unknown. The launcher compiles only the missing modules, with the harness's own strict options.
+
+### Verified behaviour
+
+Each item below was executed on Project_011_AIFarmHumanCapital, not reasoned about.
+
+- **The editor loads Mathlib.** After launching through the script and opening `VerificationAudit.lean`, `Win32_Process` showed `lean --server … -D autoImplicit=false -D relaxedAutoImplicit=false` proxied by the elan shim to `leanprover--lean4---v4.37.0-rc2\bin\lean.exe`, with a worker holding 871 MB. An import failure kills a worker in seconds at a few MB, so the resident set is the evidence that Mathlib resolved.
+- **The strict options reach the worker, not just the server.** The worker's own command line carried `-DautoImplicit=false -DrelaxedAutoImplicit=false`. This was worth confirming: an LSP initialize handshake succeeds even with a bogus `-D`, so the handshake alone proves nothing about whether the option took effect.
+- **The official verdict is unaffected, which is the decisive check.** A full `audit` run after the integration was generated returned `VERIFIED`, `LOCK_INTACT`, `TYPE_LOCK_OK`, `CLEAN` axiom closure on all three theorems, zero blocking findings, and the budget still at one Lean invocation. The same run reported `"vscode": {"status": "OK"}`, confirming the automatic hook fires from `audit` itself.
+- **The statement lock is undisturbed.** `verify_lock` returned `LOCK_INTACT` with zero violations after generation, as the whitelist predicts: `LOCKED_FILES` names two `.lean` files and the generator writes neither.
+- **Close and reopen works, through the launcher.** VS Code and every `lean.exe` were killed, then the launcher was run again: new process IDs throughout and a worker back at 871 MB. The configuration survives a restart because it is written to disk, and the environment is re-derived on each run rather than remembered.
+- **The degraded path fails the way it is documented to.** Opening the same workspace with a bare `code` and no `LEAN_PATH`, the exact condition a *Recent* list reopen produces, gives `unknown module prefix 'EconLean'` with only the toolchain's own `lib/lean` on the search path. The folder-open task's logic was then run in both states and produced the warning with the fix in the degraded case and a single quiet confirmation line in the healthy one.
+- **Missing oleans are rebuilt and Mathlib is not.** Deleting `ModelDefinitions.olean` and `Proofs.olean` to simulate a fresh clone, the launcher rebuilt exactly those two in 13.1 s. A Mathlib rebuild would be hours.
+- **Rebuild output is readable.** The first version streamed Mathlib's deprecation and linter warnings to the console, dozens of lines per module, burying the script's own progress. Output is now captured and summarized as a warning count, and shown only when a compile actually fails.
+
+### Known limits
+
+- **Reopening from VS Code's *Recent* list does not work.** That starts a process without `LEAN_PATH`, so Mathlib imports fail. This is not fixable from a workspace file for the reason given above; the editor must be started by the launcher. The generated `tasks.json` runs on folder open, detects exactly this case, and prints the one command that fixes it, rather than leaving a wall of unexplained red squiggles. Recovery is to run the launcher again, or **Terminal → Run Task → Lean: relaunch with the Lean environment**.
+- **Windows and PowerShell only.** The launcher is a `.ps1`. The generator is portable, but no POSIX launcher is emitted yet.
+
+---
+
 ## [v1.6.0] — 2026-12-10
 
 Adds **Stage 7a — Formal Verification (Lean)**, an optional stage between Stage 7 (Proof Sketch) and Stage 7b (Numerical Simulation). Selected mathematical propositions are checked against human-approved formal statements. Proof search prioritizes existing Mathlib results and operates under explicit computational and iteration budgets. Verification status, unresolved obligations, and proof dependencies are recorded as auditable artifacts.
