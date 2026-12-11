@@ -567,30 +567,80 @@ Stage 8 also requires one **executable** counterexample search per CORE claim: a
 HiL-5, HiL-N3 and HiL-6 each display a per-claim status table with the independence grade, an entailment summary and the open-obligation count, a required `Checks not performed` line, and a `SHOW EVIDENCE [P_n]` option that prints one claim's record and derivation.
 
 ```mermaid
-flowchart TD
-    A["0. Intake<br/>Research Idea"] --> A2["0-EC. Empirical Scope Lock<br/>(empirical-companion mode only)"]
-    A2 --> B["1. Puzzle Refinement"]
-    B --> C["2. Literature Positioning"]
-    C --> C2["2a. Empirical Reality Check<br/>(Gate 1b)"]
-    C2 --> D["3. Persona Council<br/>Theory Review Committee"]
-    D --> E["3b. Canonical Model Matching"]
-    E --> F["4. Model Primitives"]
-    F --> G["5. Assumption Audit"]
-    G --> H["6. Proposition Generator"]
-    H --> HE{"Gate EC<br/>Empirical–Theory Alignment<br/>(empirical-companion mode only)"}
-    HE --> I["7. Proof Sketch"]
-    I --> L7A{"HiL-7a<br/>Formal verification in Lean?<br/>(needs Lean + Mathlib installed separately)"}
-    L7A -- "MAIN / SELECT" --> L7["7a. Formal Verification (Lean)<br/>formalize → formalization audit<br/>★ FORMALIZATION APPROVAL (hard stop)<br/>→ bounded proof search → independent audit"]
-    L7A -- "SKIP (default path)" --> N1{"HiL-N1<br/>Numerical simulation?"}
-    L7 --> N1
-    N1 -- "NO (default path)" --> J["8. Counterexample Finder"]
-    N1 -- "YES / CUSTOM" --> N2["7b. Numerical Simulation<br/>plan → user approval → code<br/>CSV + PNG/PDF figures<br/>(Gate 4b)"]
-    N1 -- "PLAN ONLY" --> NP["Plan written; pause<br/>(no code executed)"]
-    N2 --> J
-    J --> JR{"Gate 4R<br/>Revision re-gate<br/>(revised claims only; NOT RUN if none)"}
-    JR --> K["9. Economic Interpretation"]
-    K --> L["10. Manuscript Skeleton<br/>Markdown → Gate 6 Math Review → PDF"]
+%%{init: {"flowchart": {"wrappingWidth": 280, "nodeSpacing": 28, "rankSpacing": 36}}}%%
+flowchart LR
+    subgraph PA["&nbsp;(a) Ground the Puzzle · 立题&nbsp;"]
+        direction TB
+        S0["<b>0 · Intake</b><br/>研究想法摄入"]
+        S0EC["<b>0-EC · Empirical Scope Lock</b><br/>实证范围锁定<br/><i>仅 empirical-companion 模式</i>"]
+        S1["<b>1 · Puzzle Refinement</b><br/>研究问题精炼"]
+        S2["<b>2 · Literature Positioning</b><br/>文献定位与检索计划"]
+        S2A["<b>2a · Empirical Reality Check</b><br/>现实背景校验"]
+        S0 --> S1
+        S0 -.-> S0EC -.-> S1
+        S1 -- "HiL-1" --> S2
+        S2 -- "Gate 1 · Novelty Risk" --> S2A
+    end
+
+    subgraph PB["&nbsp;(b) Construct the Model · 建模&nbsp;"]
+        direction TB
+        S3["<b>3 · Persona Council</b><br/>理论评审委员会"]
+        S3B["<b>3b · Canonical Model Matching</b><br/>典范模型匹配"]
+        S4["<b>4 · Model Primitives</b><br/>模型原语与均衡概念"]
+        S5["<b>5 · Assumption Audit</b><br/>假设审计"]
+        S6["<b>6 · Proposition Generator</b><br/>候选命题"]
+        GEC{{"<b>Gate EC</b><br/>实证—理论对齐<br/><i>仅 empirical-companion 模式</i>"}}
+        S7["<b>7 · Proof Sketch</b><br/>证明草图"]
+        S3 -- "HiL-3" --> S3B
+        S3B -- "Gate 2b + 2c · Canonical Fit, Lineage" --> S4
+        S4 -- "Gate 2 · ★ HiL-4 硬停：确认均衡概念" --> S5
+        S5 --> S6
+        S6 -- "Gate 3 · HiL-5" --> S7
+        S6 -.-> GEC -.-> S7
+    end
+
+    subgraph PC["&nbsp;(c) Stress-test & Communicate · 检验与成文&nbsp;"]
+        direction TB
+        H7A(["<b>HiL-7a</b> · Lean 形式化验证？"])
+        S7A["<b>7a · Formal Verification (Lean)</b><br/>形式化 → ★ 形式化审批（硬停）<br/>→ 有界证明搜索 → 独立审计<br/><i>需另装 Lean + Mathlib</i>"]
+        HN1(["<b>HiL-N1</b> · 数值模拟？"])
+        S7B["<b>7b · Numerical Simulation</b><br/>计划 → ★ HiL-N2 批准（硬停）→ 代码<br/>→ CSV + PNG/PDF → Gate 4b → HiL-N3"]
+        NP["仅生成模拟计划<br/>不执行代码，等待确认"]
+        S8["<b>8 · Counterexample Finder</b><br/>反例与边界检查"]
+        S9["<b>9 · Economic Interpretation</b><br/>经济学解释"]
+        S10["<b>10 · Manuscript Skeleton</b><br/>论文框架 → LaTeX"]
+        PDF(["<b>manuscript.pdf</b>"])
+        H7A -- "SKIP（默认）" --> HN1
+        H7A -. "MAIN / SELECT" .-> S7A -.-> HN1
+        HN1 -- "NO（默认）" --> S8
+        HN1 -. "YES / CUSTOM" .-> S7B -.-> S8
+        HN1 -. "PLAN ONLY" .-> NP
+        S8 -- "HiL-6 · Gate 4R（仅重审改动过的声明）" --> S9
+        S9 -- "Gate 5 · Economic Meaning" --> S10
+        S10 -- "Gate 6 · 数学审查" --> PDF
+    end
+
+    PA -- "Gate 1b · HiL-2" --> PB
+    PB -- "Gate 4 · Proof Integrity" --> PC
+
+    classDef stage fill:#FFFFFF,stroke:#8D97A8,stroke-width:1.5px,color:#1E2430
+    classDef ec fill:#E6F4F2,stroke:#0E7C74,stroke-width:1.5px,stroke-dasharray:5 4,color:#0B5F59
+    classDef hil fill:#E8EEFB,stroke:#2F5FB3,stroke-width:1.5px,color:#1F3F7A
+    classDef opt fill:#F4F0FB,stroke:#6A4CA8,stroke-width:1.5px,stroke-dasharray:5 4,color:#3E2A6E
+    classDef done fill:#23744A,stroke:#1B5C3A,color:#FFFFFF
+
+    class S0,S1,S2,S2A,S3,S3B,S4,S5,S6,S7,S8,S9,S10 stage
+    class S0EC,GEC ec
+    class H7A,HN1 hil
+    class S7A,S7B,NP opt
+    class PDF done
+
+    style PA fill:#34527F12,stroke:#34527F,stroke-width:1px
+    style PB fill:#5D479612,stroke:#5D4796,stroke-width:1px
+    style PC fill:#2F7A5512,stroke:#2F7A55,stroke-width:1px
 ```
+
+> 实线：默认路径　虚线：可选 / 仅 empirical-companion 模式　连线上的标签：该步之后的质量门（Gate）与研究者检查点（HiL）　★：硬停，须研究者明确批准
 
 ---
 
