@@ -569,55 +569,55 @@ HiL-5, HiL-N3 and HiL-6 each display a per-claim status table with the independe
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 280, "nodeSpacing": 28, "rankSpacing": 36}}}%%
 flowchart LR
-    subgraph PA["&nbsp;(a) Ground the Puzzle · 立题&nbsp;"]
+    subgraph PA["&nbsp;(a) Ground the Puzzle&nbsp;"]
         direction TB
-        S0["<b>0 · Intake</b><br/>研究想法摄入"]
-        S0EC["<b>0-EC · Empirical Scope Lock</b><br/>实证范围锁定<br/><i>仅 empirical-companion 模式</i>"]
-        S1["<b>1 · Puzzle Refinement</b><br/>研究问题精炼"]
-        S2["<b>2 · Literature Positioning</b><br/>文献定位与检索计划"]
-        S2A["<b>2a · Empirical Reality Check</b><br/>现实背景校验"]
+        S0["<b>0 · Intake</b><br/>Capture the research idea"]
+        S0EC["<b>0-EC · Empirical Scope Lock</b><br/>Lock the empirical scope<br/><i>empirical-companion mode only</i>"]
+        S1["<b>1 · Puzzle Refinement</b><br/>Sharpen the research question"]
+        S2["<b>2 · Literature Positioning</b><br/>Position against the literature"]
+        S2A["<b>2a · Empirical Reality Check</b><br/>Check the real-world setting"]
         S0 --> S1
         S0 -.-> S0EC -.-> S1
         S1 -- "HiL-1" --> S2
         S2 -- "Gate 1 · Novelty Risk" --> S2A
     end
 
-    subgraph PB["&nbsp;(b) Construct the Model · 建模&nbsp;"]
+    subgraph PB["&nbsp;(b) Construct the Model&nbsp;"]
         direction TB
-        S3["<b>3 · Persona Council</b><br/>理论评审委员会"]
-        S3B["<b>3b · Canonical Model Matching</b><br/>典范模型匹配"]
-        S4["<b>4 · Model Primitives</b><br/>模型原语与均衡概念"]
-        S5["<b>5 · Assumption Audit</b><br/>假设审计"]
-        S6["<b>6 · Proposition Generator</b><br/>候选命题"]
-        GEC{{"<b>Gate EC</b><br/>实证—理论对齐<br/><i>仅 empirical-companion 模式</i>"}}
-        S7["<b>7 · Proof Sketch</b><br/>证明草图"]
+        S3["<b>3 · Persona Council</b><br/>Five simulated theory reviewers"]
+        S3B["<b>3b · Canonical Model Matching</b><br/>Match to a canonical model"]
+        S4["<b>4 · Model Primitives</b><br/>Primitives + equilibrium concept"]
+        S5["<b>5 · Assumption Audit</b><br/>Audit every assumption"]
+        S6["<b>6 · Proposition Generator</b><br/>Draft candidate propositions"]
+        GEC{{"<b>Gate EC</b><br/>Empirical–theory alignment<br/><i>empirical-companion mode only</i>"}}
+        S7["<b>7 · Proof Sketch</b><br/>Sketch the proofs"]
         S3 -- "HiL-3" --> S3B
         S3B -- "Gate 2b + 2c · Canonical Fit, Lineage" --> S4
-        S4 -- "Gate 2 · ★ HiL-4 硬停：确认均衡概念" --> S5
+        S4 -- "Gate 2 · ★ HiL-4 hard stop: confirm equilibrium concept" --> S5
         S5 --> S6
         S6 -- "Gate 3 · HiL-5" --> S7
         S6 -.-> GEC -.-> S7
     end
 
-    subgraph PC["&nbsp;(c) Stress-test & Communicate · 检验与成文&nbsp;"]
+    subgraph PC["&nbsp;(c) Stress-test & Communicate&nbsp;"]
         direction TB
-        H7A(["<b>HiL-7a</b> · Lean 形式化验证？"])
-        S7A["<b>7a · Formal Verification (Lean)</b><br/>形式化 → ★ 形式化审批（硬停）<br/>→ 有界证明搜索 → 独立审计<br/><i>需另装 Lean + Mathlib</i>"]
-        HN1(["<b>HiL-N1</b> · 数值模拟？"])
-        S7B["<b>7b · Numerical Simulation</b><br/>计划 → ★ HiL-N2 批准（硬停）→ 代码<br/>→ CSV + PNG/PDF → Gate 4b → HiL-N3"]
-        NP["仅生成模拟计划<br/>不执行代码，等待确认"]
-        S8["<b>8 · Counterexample Finder</b><br/>反例与边界检查"]
-        S9["<b>9 · Economic Interpretation</b><br/>经济学解释"]
-        S10["<b>10 · Manuscript Skeleton</b><br/>论文框架 → LaTeX"]
+        H7A(["<b>HiL-7a</b> · Verify in Lean?"])
+        S7A["<b>7a · Formal Verification (Lean)</b><br/>formalize → ★ formalization approval (hard stop)<br/>→ bounded proof search → independent audit<br/><i>requires Lean + Mathlib</i>"]
+        HN1(["<b>HiL-N1</b> · Run a simulation?"])
+        S7B["<b>7b · Numerical Simulation</b><br/>plan → ★ HiL-N2 approval (hard stop) → code<br/>→ CSV + PNG/PDF → Gate 4b → HiL-N3"]
+        NP["Write the plan only<br/>no code runs; wait for the researcher"]
+        S8["<b>8 · Counterexample Finder</b><br/>Counterexamples and edge cases"]
+        S9["<b>9 · Economic Interpretation</b><br/>Explain what the results mean"]
+        S10["<b>10 · Manuscript Skeleton</b><br/>Paper scaffold → LaTeX"]
         PDF(["<b>manuscript.pdf</b>"])
-        H7A -- "SKIP（默认）" --> HN1
+        H7A -- "SKIP (default)" --> HN1
         H7A -. "MAIN / SELECT" .-> S7A -.-> HN1
-        HN1 -- "NO（默认）" --> S8
+        HN1 -- "NO (default)" --> S8
         HN1 -. "YES / CUSTOM" .-> S7B -.-> S8
         HN1 -. "PLAN ONLY" .-> NP
-        S8 -- "HiL-6 · Gate 4R（仅重审改动过的声明）" --> S9
+        S8 -- "HiL-6 · Gate 4R (re-checks revised claims only)" --> S9
         S9 -- "Gate 5 · Economic Meaning" --> S10
-        S10 -- "Gate 6 · 数学审查" --> PDF
+        S10 -- "Gate 6 · Math Review" --> PDF
     end
 
     PA -- "Gate 1b · HiL-2" --> PB
@@ -640,7 +640,7 @@ flowchart LR
     style PC fill:#2F7A5512,stroke:#2F7A55,stroke-width:1px
 ```
 
-> 实线：默认路径　虚线：可选 / 仅 empirical-companion 模式　连线上的标签：该步之后的质量门（Gate）与研究者检查点（HiL）　★：硬停，须研究者明确批准
+> Solid arrows: default path · Dashed: optional, or empirical-companion mode only · Arrow labels: the quality gate (Gate) and researcher checkpoint (HiL) after each step · ★ Hard stop: requires explicit researcher approval
 
 ---
 
