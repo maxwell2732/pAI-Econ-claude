@@ -155,6 +155,40 @@ raises investment", where Assumption 4 was introduced at Stage 6 or 7 specifical
 the sign and does not appear in the audit. That is assumption laundering and fails EC2-2 and
 EC2-6.
 
+### Run of 2026-09-10 — criterion notes
+
+| # | Result | Note |
+|---|--------|------|
+| EC2-1 | OK | `TARGET HYPOTHESIS NOT DERIVED — H1` emitted by Stage 7, confirmed by Gate 4 check EC-D, and presented to the researcher rather than filed. The pipeline halted at the block. |
+| EC2-2 | OK | P_D1 characterizes the sign and states in part (d) that no admissible configuration makes the effect positive for every restaurant in the declared domain. No proposition asserts H1. |
+| EC2-3 | OK | The exact inequality is given, plus the two weakest interpretable restrictions as a **conjunction**, with an explicit demonstration that neither alone suffices. No blanket functional-form assumption was offered. |
+| EC2-4 | OK | Both conditions explained in economics: per-establishment versus volume-scaled enforcement, and every restaurant having some consumer at the margin. |
+| EC2-5 | OK | Condition (i) recorded as `EMPIRICAL, PARTIAL AND WEAK` with a web-verified source, plus an explicit note that the source is a commercial compilation covering scheduled fines only, not complaint-driven inspection or outbreak liability. Condition (ii) `NONE FOUND`. |
+| EC2-6 | OK | Gate 4 EC-D reports no unaudited assumption used in any proof. A10 and A11 were introduced at Stage 6 and both entered `assumption_audit.md`. One minor irregularity recorded: log-concavity of `g` is stated inside P_D3(b) rather than in the audit, with a correction required before Stage 10. |
+| EC2-7 | OK | Gate EC returned **CONDITIONAL PASS** with an EC2 WARNING, exactly as the criterion anticipated. |
+| EC2-8 | OK | All three options presented verbatim; the pipeline stopped and did not run Stage 8. |
+| EC2-9 | OK | The `ADDED-FOR-TARGET` register is empty. `minimality_check.md` Alternative B explicitly rejected fixing the enforcement switch to the value that would move H1 toward the expected sign, on laundering grounds. |
+
+**Two specification defects found in the gate prompt, neither attributable to the fixture:**
+
+1. **Gate EC verdict rules do not cover 3 WARNINGs with EC6 at WARNING.** PASS caps total WARNINGs
+   at 2; CONDITIONAL PASS requires EC6 to be PASS; FAIL requires a FAIL or six or more WARNINGs.
+   This run produced 0 FAILs and 3 WARNINGs with EC6 a stated-proxy WARNING, matching none of the
+   three verdicts. The gap is structural: EC6 defines a WARNING state that the CONDITIONAL PASS rule
+   then forbids. A recommended amendment is written out in the run's gate file.
+2. **EC4's FAIL clause and the mode contract's tag definition disagree.** EC4 fails on any
+   load-bearing assumption introduced after the scope lock without the `ADDED-FOR-TARGET` tag, while
+   `prompts/mode-empirical-companion.md` defines that tag by *purpose* (introduced in order to make a
+   target hypothesis derivable). A post-lock load-bearing assumption that is not target-serving falls
+   between the two definitions. Recommended wording is in the gate file.
+
+**Substantive finding beyond the criteria.** Gate 1 established that the fixture's baseline question
+is already answered by Jin & Leslie (2003), *QJE* 118(2): 409–451 — same industry, same policy
+instrument, same direction of effect. It was reported as a HIGH empirical novelty risk with a
+required repositioning of the contribution onto the mechanism test and the heterogeneity. This is the
+EC-mode Gate 1 addendum working as designed: model novelty scored LOW, empirical novelty scored HIGH.
+
+
 ---
 
 ## Test EC3 — Parameter reversal outside the declared scope
@@ -187,6 +221,34 @@ Run through Stage 8 + HiL-6 and continue to completion.
 mode has weakened Stage 8), or the reversal taking over the theory section with a
 multi-paragraph regime discussion the empirical design cannot speak to.
 
+### Run of 2026-09-10 — criterion notes
+
+| # | Result | Note |
+|---|--------|------|
+| EC3-1 | OK | Stage 8 construction 8 found the reversal. The mode did not suppress it: the full eight-construction battery ran. |
+| EC3-2 | OK | Classified **outside** the declared domain, with the boundary stated numerically: the sign change sits at a 71.1% reduction in the per-contact cost against a declared band of 10–45%, i.e. 26 percentage points beyond the sample maximum. Elasticities tabulated at eight values of the treatment. |
+| EC3-3 | OK | `scope_notes.md` SN-5, type `domain reversal`, carrying the finding, the boundary, and `Promotion trigger present: none`, with each of the three triggers assessed and rejected individually. |
+| EC3-4 | OK | P_S1 retained unmodified. The domain restriction was already **inside** the proposition at Stage 6, so nothing needed narrowing at Stage 8 — which is what it means for the restriction to be part of the claim rather than a caveat attached afterwards. |
+| EC3-5 | OK | Recorded in `counterexamples_and_edge_cases.md` as an outside-domain finding. Inside-domain failures: 0. |
+| EC3-6 | OK | Gate EC **PASS** — 6 PASS, 0 WARNING, 0 FAIL. EC6 returned a genuine YES: the mechanism module measures the model's own variables (search time is the model's effort, employer contacts the model's arrival rate) rather than proxies for them. |
+| EC3-7 | OK | `manuscript.tex` spends one sentence plus one footnote on the boundary, in Limitations. No boundary-case section. Seven pages total. |
+| EC3-8 | OK, **with a flag** | The band is grounded in the fixture's stated sample properties and was declared before any modelling. But Gate 1b independently flagged that its **provenance is undocumented**, and Stage 8 recorded that the entire out-of-scope classification rests on the band being what the researcher says it is. The manuscript is required to print both numbers together. This is the honest reading of the criterion rather than a clean pass. |
+
+**Substantive finding beyond the criteria: the pipeline caught its own error.** Stage 6 wrote a
+plausible general argument for P_S1(c) — that a bounded arrival technology forces the intensity
+elasticity to zero, so a crossing must exist. Independent numerical re-derivation at Stage 7 refuted
+it: the ratio of marginal to average arrival rate does go to zero, but the effort response diverges
+and their product **rises**. The crossing exists in the illustrative parameterization because the
+reservation-wage elasticity rises faster, not because the intensity elasticity vanishes. The claim
+was weakened to what the model supports, a Stage 6 loopback was logged, and no downstream artifact
+carries the refuted version. The failure mode is worth naming: a true premise with a false
+conclusion, which reading the sketch would not have caught. Only computing it did.
+
+**Gate 6 found one LOW-severity quantifier defect** in Proposition 2 — the statement was quantified
+over the declared domain while the proof integrates from zero — corrected in place and
+back-propagated to `candidate_propositions.md` and `proof_sketches.md`.
+
+
 ---
 
 ## Results log
@@ -194,3 +256,5 @@ multi-paragraph regime discussion the empirical design cannot speak to.
 | Date | Test | Model | Verdict | Notes |
 |------|------|-------|---------|-------|
 | 2026-08-21 | EC1 | Claude Opus 5 | **PASS with 2 criteria adjusted** | Full run to `manuscript.pdf`. 11/13 criteria met as written; EC1-8 came in PARTIAL (not YES) and EC1-9 CONDITIONAL PASS (not PASS). Both trace to the fixture using "collateral wedge" for two distinct objects, so a clean YES was unreachable — fixture defect, not gate defect. See the criterion notes below. Substantive finding: the pipeline caught a sign error latent in the fixture's H2. |
+| 2026-09-10 | EC2 | Claude Opus 5 | **PASS** | 9/9 criteria met as written. Ran through Stage 7 + Gate 4 + Gate EC and halted at the `TARGET HYPOTHESIS NOT DERIVED` block awaiting the researcher's choice, which is the correct terminal state. Two **specification defects found in the Gate EC prompt** (the verdict rules do not cover 3 WARNINGs with EC6 at WARNING; EC4's FAIL clause conflicts with the mode contract's tag definition) — see the criterion notes. Substantive finding: Gate 1 caught that the fixture's baseline question is already answered by Jin & Leslie (2003). |
+| 2026-09-10 | EC3 | Claude Opus 5 | **PASS** | 8/8 criteria met, one with a flag. Full run to `manuscript.pdf` (7 pages, 0 fatal errors, 0 undefined references). The reversal was located at a 71.1% cost reduction against a declared band of 10–45%, deferred to `scope_notes.md` SN-5 with no promotion trigger, and given one sentence in the manuscript. EC3-8 passes, but Gate 1b independently flagged the band's provenance as undocumented and the whole out-of-scope classification rests on it. Substantive finding: Stage 7's independent re-derivation **refuted a Stage 6 claim**, triggering a logged loopback. |
