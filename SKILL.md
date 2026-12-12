@@ -22,9 +22,10 @@ When this skill is first invoked, print this banner BEFORE anything else (verbat
 ║    Human-in-the-Loop Theoretical Economics Pipeline        ║
 ║    intuition → model → propositions → proofs → paper       ║
 ║                                                            ║
-║    Stages 0–10 + 2a + 3b (+ optional 7b)                   ║
-║    10 Quality Gates (+1 optional) · 6 HiL Stops (+3)       ║
+║    Stages 0–10 + 2a + 3b (+ optional 7a · 7b)              ║
+║    10 Quality Gates (+1 optional) · 6 HiL Stops (+5)       ║
 ║    Modes: theory-development · empirical-companion         ║
+║    7a Lean 4 + Mathlib proof · 7b numerical simulation     ║
 ║                                                            ║
 ║    Chen Zhu · Xiaolu Wang    China Agricultural Univ.      ║
 ║    Weilong Zhang             University of Cambridge       ║
@@ -32,8 +33,8 @@ When this skill is first invoked, print this banner BEFORE anything else (verbat
 ║    ⎇ github.com/maxwell2732/pAI-Econ-claude                ║
 ║                                                            ║
 ╟────────────────────────────────────────────────────────────╢
-║  based on pAI/MSc · Abdelmoneum, Beneventano & Poggio      ║
-║  MIT + Perseus Labs · dspace.mit.edu/handle/1721.1/165377  ║
+║  Zhu, Wang & Zhang 2026 · arXiv:2607.21268                 ║
+║  doi.org/10.48550/arXiv.2607.21268                         ║
 ╚════════════════════════════════════════════════════════════╝
 ```
 
