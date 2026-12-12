@@ -2,10 +2,12 @@
 # pAI-Econ-claude
 
 <p align="center">
+  <a href="https://doi.org/10.48550/arXiv.2607.21268"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2607.21268-b31b1b"></a>
   <img alt="Status" src="https://img.shields.io/badge/status-theory--harness-blue">
   <img alt="Claude Code" src="https://img.shields.io/badge/Claude_Code-skill-blueviolet">
   <img alt="Domain" src="https://img.shields.io/badge/domain-theoretical--economics-0A66C2">
   <img alt="Human in the Loop" src="https://img.shields.io/badge/human--in--the--loop-required-orange">
+  <img alt="Lean" src="https://img.shields.io/badge/Lean_4_%2B_Mathlib-optional-2C3E50">
   <img alt="License" src="https://img.shields.io/badge/license-MIT-lightgrey">
 </p>
 
